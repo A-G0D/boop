@@ -1,0 +1,28 @@
+{
+  "example-api": {
+    "path": "~/code/example-api",
+    "description": "A backend service. Copy this file to ~/.config/boop/projects.json and describe your own projects.",
+    "docs": ["README.md", "docs/ARCHITECTURE.md"],
+    "services": [],
+    "actions": {
+      "test": {"cmd": "make test", "desc": "run the test suite", "heavy": true, "timeout": 600},
+      "status": {"cmd": "git status --short | head -20", "desc": "uncommitted changes"}
+    }
+  },
+  "example-site": {
+    "path": "~/code/example-site",
+    "description": "A web front end (Node). Actions run in the project folder.",
+    "docs": ["README.md"],
+    "services": [],
+    "actions": {
+      "typecheck": {"cmd": "npm run typecheck", "desc": "type-check the project", "timeout": 300}
+    }
+  },
+  "notes": {
+    "path": "~/Documents/notes",
+    "description": "Plain-text notes folder (read-only use: search and read).",
+    "docs": [],
+    "services": [],
+    "actions": {}
+  }
+}

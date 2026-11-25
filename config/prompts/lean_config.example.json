@@ -1,0 +1,8 @@
+{
+  "_doc": "Proposed user config (copy to ~/Library/Application Support/Tandem/prompt.json). IMPLEMENTED today: persona, continuation, tools, extra (PromptLean.override). PROPOSED, not wired: voice, tool_groups, routing. Edits change the cached prefix once, then it is stable again; keep files small (DeepSeek-TUI and dsc cap instruction files at ~4k chars).",
+  "persona": "You are Tandem, ... (replaces the whole persona block: who you are, how you answer, the never-write list)",
+  "extra": "Always call me Sam. Prefer metric units.",
+  "voice": {"_status": "proposed", "max_words": 35, "banned_openers": ["Sure", "Certainly"], "speed": 1.0, "mood_cues": true},
+  "tool_groups": {"_status": "proposed", "eager": ["projects_list", "web_search", "weather"], "disabled": ["service_control"], "note": "same shape as tools/prompts/lean/tools.json; TANDEM_LEAN_TOOLS=<path> already swaps that file"},
+  "routing": {"_status": "proposed", "deep_think_words": ["debug", "why", "compare"], "confirm_always": ["project_task", "chat_clear"]}
+}

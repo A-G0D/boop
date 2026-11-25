@@ -1,0 +1,268 @@
+{
+ "barge_in": [
+  {
+   "cutoff_ms": 704,
+   "rule": 1,
+   "user_rms": 0.00800000037997961
+  },
+  {
+   "cutoff_ms": 480,
+   "rule": 0,
+   "user_rms": 0.019999999552965164
+  },
+  {
+   "cutoff_ms": 480,
+   "rule": 0,
+   "user_rms": 0.05000000074505806
+  },
+  {
+   "cutoff_ms": 480,
+   "rule": 0,
+   "user_rms": 0.10000000149011612
+  }
+ ],
+ "false_end_of_turn": [
+  {
+   "cases": 100,
+   "false_cut_adaptive": 0,
+   "false_cut_fixed_old": 0,
+   "pause_ms": 300,
+   "rate_adaptive_pct": 0,
+   "rate_fixed_old_pct": 0
+  },
+  {
+   "cases": 100,
+   "false_cut_adaptive": 0,
+   "false_cut_fixed_old": 0,
+   "pause_ms": 400,
+   "rate_adaptive_pct": 0,
+   "rate_fixed_old_pct": 0
+  },
+  {
+   "cases": 100,
+   "false_cut_adaptive": 20,
+   "false_cut_fixed_old": 0,
+   "pause_ms": 500,
+   "rate_adaptive_pct": 20,
+   "rate_fixed_old_pct": 0
+  },
+  {
+   "cases": 100,
+   "false_cut_adaptive": 20,
+   "false_cut_fixed_old": 0,
+   "pause_ms": 600,
+   "rate_adaptive_pct": 20,
+   "rate_fixed_old_pct": 0
+  },
+  {
+   "cases": 100,
+   "false_cut_adaptive": 20,
+   "false_cut_fixed_old": 0,
+   "pause_ms": 700,
+   "rate_adaptive_pct": 20,
+   "rate_fixed_old_pct": 0
+  }
+ ],
+ "first_piece_words": {
+  "words_first_piece_early_rule": {
+   "max": 12,
+   "mean": 7.3,
+   "median": 7,
+   "min": 1,
+   "n": 6
+  },
+  "words_first_piece_sentence_only": {
+   "max": 22,
+   "mean": 14.3,
+   "median": 16,
+   "min": 1,
+   "n": 6
+  }
+ },
+ "summary": {
+  "barge_in_cutoff_ms_by_user_level": {
+   "0.008": 704,
+   "0.020": 480,
+   "0.050": 480,
+   "0.100": 480
+  },
+  "budget_headless_ms": {
+   "after_complete": 526,
+   "before": 878,
+   "includes": "endpoint wait + repo-reported Piper first chunk",
+   "missing": [
+    "final STT",
+    "DeepSeek first token",
+    "audio playback start"
+   ]
+  },
+  "endpoint_wait_after_complete_sentence_ms": 416,
+  "endpoint_wait_after_mean_ms": 592,
+  "endpoint_wait_before_ms": 768,
+  "false_end_of_turn_synthetic": [
+   {
+    "cases": 100,
+    "false_cut_adaptive": 0,
+    "false_cut_fixed_old": 0,
+    "pause_ms": 300,
+    "rate_adaptive_pct": 0,
+    "rate_fixed_old_pct": 0
+   },
+   {
+    "cases": 100,
+    "false_cut_adaptive": 0,
+    "false_cut_fixed_old": 0,
+    "pause_ms": 400,
+    "rate_adaptive_pct": 0,
+    "rate_fixed_old_pct": 0
+   },
+   {
+    "cases": 100,
+    "false_cut_adaptive": 20,
+    "false_cut_fixed_old": 0,
+    "pause_ms": 500,
+    "rate_adaptive_pct": 20,
+    "rate_fixed_old_pct": 0
+   },
+   {
+    "cases": 100,
+    "false_cut_adaptive": 20,
+    "false_cut_fixed_old": 0,
+    "pause_ms": 600,
+    "rate_adaptive_pct": 20,
+    "rate_fixed_old_pct": 0
+   },
+   {
+    "cases": 100,
+    "false_cut_adaptive": 20,
+    "false_cut_fixed_old": 0,
+    "pause_ms": 700,
+    "rate_adaptive_pct": 20,
+    "rate_fixed_old_pct": 0
+   }
+  ],
+  "goal_met": false,
+  "goal_ms": 273,
+  "improvement_pct_mean": 22.9,
+  "market_cascade_p50_ms": 410
+ },
+ "turn_endpoint": {
+  "adaptive_complete_only_ms": {
+   "max": 416,
+   "mean": 416,
+   "median": 416,
+   "min": 416,
+   "n": 14
+  },
+  "adaptive_ms": {
+   "max": 1152,
+   "mean": 592,
+   "median": 416,
+   "min": 416,
+   "n": 20
+  },
+  "fixed_old_ms": 768,
+  "per_utterance": [
+   {
+    "kind": "complete",
+    "text": "what time is it in Tokyo right now",
+    "wait_ms": 416
+   },
+   {
+    "kind": "complete",
+    "text": "set a timer for ten minutes",
+    "wait_ms": 416
+   },
+   {
+    "kind": "complete",
+    "text": "open the calendar and show me tomorrow",
+    "wait_ms": 416
+   },
+   {
+    "kind": "complete",
+    "text": "can you read me the last message from the team",
+    "wait_ms": 416
+   },
+   {
+    "kind": "complete",
+    "text": "how many ounces are in a cup?",
+    "wait_ms": 416
+   },
+   {
+    "kind": "complete",
+    "text": "remind me to water the plants at six",
+    "wait_ms": 416
+   },
+   {
+    "kind": "complete",
+    "text": "what's the weather like today",
+    "wait_ms": 416
+   },
+   {
+    "kind": "incomplete",
+    "text": "I want to book a table for two and",
+    "wait_ms": 1152
+   },
+   {
+    "kind": "complete",
+    "text": "turn the volume down a little bit please",
+    "wait_ms": 416
+   },
+   {
+    "kind": "incomplete",
+    "text": "so the thing I was going to say is that the",
+    "wait_ms": 1152
+   },
+   {
+    "kind": "complete",
+    "text": "play something relaxing",
+    "wait_ms": 416
+   },
+   {
+    "kind": "ambivalent",
+    "text": "hey tandem",
+    "wait_ms": 704
+   },
+   {
+    "kind": "ambivalent",
+    "text": "hey boop",
+    "wait_ms": 704
+   },
+   {
+    "kind": "incomplete",
+    "text": "and then maybe we could um",
+    "wait_ms": 1152
+   },
+   {
+    "kind": "complete",
+    "text": "tell me a joke",
+    "wait_ms": 416
+   },
+   {
+    "kind": "complete",
+    "text": "what is the capital of Australia",
+    "wait_ms": 416
+   },
+   {
+    "kind": "complete",
+    "text": "search for the best pizza near the office",
+    "wait_ms": 416
+   },
+   {
+    "kind": "incomplete",
+    "text": "add milk and eggs and",
+    "wait_ms": 1152
+   },
+   {
+    "kind": "complete",
+    "text": "summarize my unread email",
+    "wait_ms": 416
+   },
+   {
+    "kind": "complete",
+    "text": "stop",
+    "wait_ms": 416
+   }
+  ]
+ }
+}

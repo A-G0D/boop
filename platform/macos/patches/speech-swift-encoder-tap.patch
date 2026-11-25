@@ -1,0 +1,22 @@
+diff --git a/Sources/SpeechWakeWord/StreamingSession.swift b/Sources/SpeechWakeWord/StreamingSession.swift
+index 544d73e..d9149cd 100644
+--- a/Sources/SpeechWakeWord/StreamingSession.swift
++++ b/Sources/SpeechWakeWord/StreamingSession.swift
+@@ -101,6 +101,9 @@ public final class WakeWordSession {
+     private let kwsDecoder: StreamingKwsDecoder
+     private var streamClock = WakeWordStreamClock()
+ 
++    /// Optional tap on the encoder output (one array per 40 ms frame). Used for query-by-example matching.
++    public var encoderFrameHandler: (([[Float]]) -> Void)?
++
+     // Per-frame mel features buffered for the encoder sliding window. Stores
+     // only frames that have not yet been consumed by an encoder chunk.
+     private var melBuffer: [[Float]] = []
+@@ -244,6 +247,7 @@ public final class WakeWordSession {
+         while melBuffer.count >= totalIn {
+             let window = Array(melBuffer.prefix(totalIn))
+             let encoderFrames = try runEncoder(melWindow: window)
++            encoderFrameHandler?(encoderFrames)
+             for frame in encoderFrames {
+                 emissions.append(contentsOf: streamClock.stamp(
+                     kwsDecoder.step(encoderFrame: frame)

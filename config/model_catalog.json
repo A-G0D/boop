@@ -1,0 +1,466 @@
+{
+ "schema": 1,
+ "note": "Source of truth for the setup model chooser. size_mb null or available false means not downloadable yet. sha256 null with verify hf-lfs means each file is checked against the sha256 Hugging Face publishes for it at the pinned revision. Fill revision (null = resolve main at download time and record it) before shipping.",
+ "models": [
+  {
+   "id": "kws",
+   "name": "Wake phrase spotter (Zipformer 3M, CoreML int8)",
+   "role": "wake",
+   "repo": "aufklarer/KWS-Zipformer-3M-CoreML-INT8",
+   "revision": "45929a20b1d7d9332ee137952b7ff4200eeb72a8",
+   "license": "apache-2.0",
+   "size_mb": 4.4,
+   "sha256": null,
+   "verify": "hf-lfs",
+   "backend": [
+    "coreml"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "min": {
+    "ram_gb": 4
+   },
+   "ram_gb": 0.05,
+   "dest": "swift",
+   "check": "encoder.mlmodelc",
+   "voices": [],
+   "available": true
+  },
+  {
+   "id": "vad",
+   "name": "Voice activity (Silero VAD 6.2.1, CoreML)",
+   "role": "vad",
+   "repo": "aufklarer/Silero-VAD-v6.2.1-CoreML",
+   "revision": "523876545a57961474fee9df913e833e130560b8",
+   "license": "mit",
+   "size_mb": 1.4,
+   "sha256": null,
+   "verify": "hf-lfs",
+   "backend": [
+    "coreml"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "min": {
+    "ram_gb": 4
+   },
+   "ram_gb": 0.02,
+   "dest": "swift",
+   "check": "silero_vad.mlmodelc",
+   "voices": [],
+   "available": true
+  },
+  {
+   "id": "voiceprint",
+   "name": "Voiceprint gate (WeSpeaker ResNet34, CoreML)",
+   "role": "speaker",
+   "repo": "aufklarer/WeSpeaker-ResNet34-LM-CoreML",
+   "revision": "b358f33f9e268a15aaf4aae0d4e747b82a8499e6",
+   "license": "mit",
+   "size_mb": 13.3,
+   "sha256": null,
+   "verify": "hf-lfs",
+   "backend": [
+    "coreml"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "min": {
+    "ram_gb": 4
+   },
+   "ram_gb": 0.05,
+   "dest": "swift",
+   "check": "wespeaker.mlmodelc",
+   "voices": [],
+   "available": true
+  },
+  {
+   "id": "asr",
+   "name": "Speech recognition (Qwen3-ASR 0.6B, MLX 4-bit)",
+   "role": "asr",
+   "repo": "aufklarer/Qwen3-ASR-0.6B-MLX-4bit",
+   "revision": "bc441bd1e4295c1f42d9879f056049a925b6e013",
+   "license": "apache-2.0",
+   "size_mb": 712.8,
+   "sha256": null,
+   "verify": "hf-lfs",
+   "backend": [
+    "metal"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "min": {
+    "ram_gb": 8,
+    "apple_silicon": true
+   },
+   "ram_gb": 1.0,
+   "dest": "swift",
+   "check": "model.safetensors",
+   "voices": [],
+   "available": true
+  },
+  {
+   "id": "kokoro",
+   "name": "Voice (Kokoro 82M)",
+   "role": "tts",
+   "repo": "mlx-community/Kokoro-82M-bf16",
+   "revision": null,
+   "license": "apache-2.0",
+   "size_mb": 389.4,
+   "sha256": null,
+   "verify": "hf-lfs",
+   "backend": [
+    "metal"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "min": {
+    "ram_gb": 8,
+    "apple_silicon": true
+   },
+   "ram_gb": 0.8,
+   "dest": "hf",
+   "check": null,
+   "voices": [
+    "af_heart"
+   ],
+   "available": true
+  },
+  {
+   "id": "kyutai-tts",
+   "name": "Streaming voice (Kyutai DSM TTS 1.6B)",
+   "role": "tts-streaming",
+   "repo": "kyutai/tts-1.6b-en_fr",
+   "revision": null,
+   "license": "cc-by-4.0",
+   "size_mb": 4068.5,
+   "sha256": null,
+   "verify": "hf-lfs",
+   "backend": [
+    "metal"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "min": {
+    "ram_gb": 24,
+    "apple_silicon": true
+   },
+   "ram_gb": 2.5,
+   "dest": "hf",
+   "check": null,
+   "voices": [
+    "developer-1",
+    "alba",
+    "narrator"
+   ],
+   "available": true
+  },
+  {
+   "id": "kyutai-voices",
+   "name": "Kyutai voice files",
+   "role": "tts-voices",
+   "repo": "kyutai/tts-voices",
+   "revision": null,
+   "license": "see model card (per-voice licences)",
+   "size_mb": 3.3,
+   "sha256": null,
+   "verify": "hf-lfs",
+   "backend": [
+    "metal"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "min": {
+    "ram_gb": 24,
+    "apple_silicon": true
+   },
+   "ram_gb": 0.0,
+   "dest": "hf",
+   "check": null,
+   "voices": [],
+   "available": true,
+   "requires": [
+    "kyutai-tts"
+   ]
+  },
+  {
+   "id": "qwen-tts-custom",
+   "name": "Extra voices (Qwen3-TTS CustomVoice 1.7B)",
+   "role": "tts",
+   "repo": "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit",
+   "revision": null,
+   "license": "apache-2.0",
+   "size_mb": 3080.1,
+   "sha256": null,
+   "verify": "hf-lfs",
+   "backend": [
+    "metal"
+   ],
+   "platforms": [
+    "macos"
+   ],
+   "min": {
+    "ram_gb": 24,
+    "apple_silicon": true
+   },
+   "ram_gb": 3.0,
+   "dest": "hf",
+   "check": null,
+   "voices": [
+    "Aiden",
+    "Ryan",
+    "Serena",
+    "Vivian"
+   ],
+   "available": true,
+   "optional": true
+  },
+  {
+   "id": "moonshine-tiny",
+   "name": "Speech recognition (Moonshine tiny)",
+   "role": "asr",
+   "repo": "UsefulSensors/moonshine",
+   "revision": null,
+   "license": "unverified",
+   "size_mb": null,
+   "sha256": null,
+   "verify": "hf-lfs",
+   "backend": [
+    "cpu",
+    "onnx"
+   ],
+   "platforms": [
+    "macos",
+    "windows"
+   ],
+   "min": {
+    "ram_gb": 4
+   },
+   "ram_gb": 0.3,
+   "dest": "hf",
+   "check": null,
+   "voices": [],
+   "available": false
+  },
+  {
+   "id": "piper",
+   "name": "Voice (Piper small)",
+   "role": "tts",
+   "repo": "rhasspy/piper-voices",
+   "revision": null,
+   "license": "unverified",
+   "size_mb": null,
+   "sha256": null,
+   "verify": "hf-lfs",
+   "backend": [
+    "cpu",
+    "onnx"
+   ],
+   "platforms": [
+    "macos",
+    "windows"
+   ],
+   "min": {
+    "ram_gb": 4
+   },
+   "ram_gb": 0.2,
+   "dest": "hf",
+   "check": null,
+   "voices": [],
+   "available": false
+  },
+  {
+   "id": "decider-small",
+   "name": "Local decider (small)",
+   "role": "decider",
+   "repo": null,
+   "revision": null,
+   "license": "unverified",
+   "size_mb": null,
+   "sha256": null,
+   "verify": "hf-lfs",
+   "backend": [
+    "cpu",
+    "onnx"
+   ],
+   "platforms": [
+    "macos",
+    "windows"
+   ],
+   "min": {
+    "ram_gb": 4
+   },
+   "ram_gb": 0.4,
+   "dest": "hf",
+   "check": null,
+   "voices": [],
+   "available": false
+  },
+  {
+   "id": "decider-0.6b",
+   "name": "Local decider (0.6B)",
+   "role": "decider",
+   "repo": null,
+   "revision": null,
+   "license": "unverified",
+   "size_mb": null,
+   "sha256": null,
+   "verify": "hf-lfs",
+   "backend": [
+    "metal",
+    "cuda",
+    "directml"
+   ],
+   "platforms": [
+    "macos",
+    "windows"
+   ],
+   "min": {
+    "ram_gb": 12
+   },
+   "ram_gb": 0.9,
+   "dest": "hf",
+   "check": null,
+   "voices": [],
+   "available": false
+  },
+  {
+   "id": "cloud-voice",
+   "name": "Cloud speech (recognition and voice)",
+   "role": "cloud",
+   "repo": null,
+   "revision": null,
+   "license": "provider terms",
+   "size_mb": 0,
+   "sha256": null,
+   "verify": "none",
+   "backend": [
+    "cloud"
+   ],
+   "platforms": [
+    "macos",
+    "windows"
+   ],
+   "min": {},
+   "ram_gb": 0,
+   "dest": "none",
+   "check": null,
+   "voices": [],
+   "available": false
+  }
+ ],
+ "packs": [
+  {
+   "id": "cloud",
+   "name": "Cloud voice",
+   "tier": "cloud",
+   "summary": "Almost nothing to download. Speech is recognised and spoken by a cloud service.",
+   "models": [
+    "kws",
+    "vad",
+    "voiceprint",
+    "cloud-voice"
+   ],
+   "requires": [
+    {}
+   ],
+   "changes": {
+    "quality": "Depends on the provider",
+    "speed": "Network round trip on every turn",
+    "privacy": "Your audio leaves this Mac after the wake phrase"
+   }
+  },
+  {
+   "id": "lite",
+   "name": "Lite",
+   "tier": "lite",
+   "summary": "Runs on any 8 GB machine, CPU only. Smallest local voice.",
+   "models": [
+    "kws",
+    "vad",
+    "voiceprint",
+    "moonshine-tiny",
+    "piper",
+    "decider-small"
+   ],
+   "requires": [
+    {
+     "ram_gb": 8
+    }
+   ],
+   "changes": {
+    "quality": "Plain voice, basic recognition",
+    "speed": "Light on CPU and memory",
+    "privacy": "All speech stays on this machine"
+   }
+  },
+  {
+   "id": "standard",
+   "name": "Standard",
+   "tier": "standard",
+   "summary": "Good local recognition and the natural Kokoro voice.",
+   "models": [
+    "kws",
+    "vad",
+    "voiceprint",
+    "asr",
+    "kokoro"
+   ],
+   "requires": [
+    {
+     "ram_gb": 16,
+     "apple_silicon": true
+    },
+    {
+     "ram_gb": 12,
+     "gpu_vram_gb": 4
+    }
+   ],
+   "changes": {
+    "quality": "Accurate recognition, natural voice",
+    "speed": "Replies start about a second after you stop talking",
+    "privacy": "All speech stays on this machine"
+   }
+  },
+  {
+   "id": "full",
+   "name": "Full",
+   "tier": "full",
+   "summary": "Standard plus the streaming Kyutai voice, which speaks while the reply is still being written.",
+   "models": [
+    "kws",
+    "vad",
+    "voiceprint",
+    "asr",
+    "kokoro",
+    "kyutai-tts",
+    "kyutai-voices"
+   ],
+   "requires": [
+    {
+     "ram_gb": 24,
+     "apple_silicon": true
+    },
+    {
+     "ram_gb": 16,
+     "gpu_vram_gb": 8,
+     "backend_any": [
+      "cuda"
+     ]
+    }
+   ],
+   "changes": {
+    "quality": "Best voice, three Kyutai voices",
+    "speed": "Fastest first word; needs more memory while talking",
+    "privacy": "All speech stays on this machine"
+   }
+  }
+ ]
+}

@@ -1,0 +1,34 @@
+{
+  "_doc": "Lean tool layout (TANDEM_LEAN_PROMPT=1). eager = schemas always sent (keep it small and stable: the tool list is part of the cached prefix). Everything else is deferred and reached through tool_search / tool_call. groups only organise the index shown in tool_call's description. Add a tool name to eager to promote it; edit a description to shorten it.",
+  "eager": ["projects_list", "project_overview", "project_read", "project_ask", "project_action", "project_task",
+            "jobs", "job_result", "system_status", "deep_think", "web_search", "web_fetch", "weather",
+            "background_research", "look_at_screens", "frontmost", "app_focus"],
+  "descriptions": {
+    "projects_list": "The user's projects with one-line summary and git state.",
+    "project_overview": "One project: what it is, git state, recent commits, docs, actions.",
+    "project_read": "Read lines of a file in a project (path relative to its root, or a folder to list).",
+    "project_ask": "Slow read-only worker that investigates a project's code and answers. engine deepseek or haiku.",
+    "project_action": "Run a project's predefined action (see project_overview). Heavy or state-changing ones ask for spoken confirmation first.",
+    "project_task": "Background worker that edits code in its own git worktree (never pushes); notifies when done. Needs spoken confirmation.",
+    "jobs": "Background jobs, running or finished. For 'is it done / what's running'.",
+    "job_result": "Answer, summary, branch and diff stat of a finished background job.",
+    "system_status": "Machine health: load, memory, swap, disk, battery, heaviest processes.",
+    "deep_think": "Slow (10-60 s) careful reasoning by a worker with thinking on. Only for hard math, logic, multi-step plans, tricky debugging. Put every needed fact in context; it cannot see this chat. Then answer from its result.",
+    "web_search": "Web search: title, url, snippet per hit. For current facts and news; then web_fetch the best url.",
+    "web_fetch": "Readable text of a public http(s) page. After web_search, or when given a link.",
+    "weather": "Current weather and 3-day forecast for a place.",
+    "background_research": "Research the web in the background (several searches or pages); returns at once, the answer is announced later. Say one short line and keep talking. engine deepseek or haiku.",
+    "look_at_screens": "Take screenshots of all displays; a vision model answers your specific question (10-20 s, cloud). Default way to see the screen. Keep the returned [screenshot: ...] lines at the end of your reply. Never read secrets aloud.",
+    "frontmost": "Which app, window and browser tab the user is in now. Quick; use first for 'what am I doing'.",
+    "app_focus": "Bring an app to the front or open it (fuzzy name). For one window use window_focus."
+  },
+  "groups": {
+    "pill_chat_voice": ["pill_extend", "pill_close", "pill_show", "chat_new", "chat_list", "chat_open", "chat_close", "chat_clear", "chat_search", "chat_recent", "trace_open", "voice_stop", "voice_say", "voice_speed", "listen_extend"],
+    "screen_files": ["screen_text", "look_at_window", "screenshot_only", "open_apps", "browser_tabs", "finder_selection", "recent_files", "file_preview"],
+    "apps": ["window_focus", "app_launch", "app_hide", "apps_running"],
+    "web_extra": ["wikipedia", "hn_search", "github_search", "arxiv_search", "package_info", "define", "docs_lookup"],
+    "background_extra": ["background", "background_screen_check", "research_parallel"],
+    "machine": ["processes", "services", "service_control", "usage_status", "github_overview", "notes_search", "disk_report", "clipboard", "mac_notify", "mac_open", "job_cancel"],
+    "projects_extra": ["project_search", "project_changes", "project_todos"]
+  }
+}

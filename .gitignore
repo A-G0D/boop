@@ -1,0 +1,73 @@
+# build outputs
+.build/
+*.o
+*.app
+.buildlock/
+# vendored third-party source (cloned and patched by scripts/setup.sh)
+vendor/
+# python
+.venv/
+.venv-*/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# generated per machine: agent-home/mcp.json (paths, tokens), tasks, setup logs
+.boop/
+# models and weights: downloaded by scripts/fetch_models.py, never committed
+models/
+*.safetensors
+*.npz
+*.npy
+*.mlmodelc/
+*.gguf
+*.onnx
+*.pt
+*.bin
+# audio, recordings, voiceprints and enrollment data
+*.wav
+*.aiff
+*.aif
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.opus
+profile.json
+takes/
+voice-cache/
+tests/data/
+# screenshots and captures
+shots/
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.mov
+*.mp4
+!docs/assets/**
+# logs and local state
+*.log
+events.log
+usage.jsonl
+history.json
+chats/
+memory.sqlite*
+# secrets
+.env
+.env.*
+!.env.example
+config.env
+*.pem
+*.key
+*.p12
+mcp.json
+!config/mcp.example.json
+secrets*
+# user-specific registries
+projects.json
+!config/projects.example.json
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

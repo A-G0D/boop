@@ -1,0 +1,121 @@
+# Boop model manifest: the single source of truth for what setup downloads.
+# Read by scripts/fetch_models.py (tomllib).
+#
+# tier     lite = every install, full = also the Kyutai streaming voice, extra = opt-in (--with-qwen-tts)
+# dest     hf    = the Hugging Face cache (~/.cache/huggingface/hub, honours HF_HOME), used by the Python voice servers
+#          swift = ~/Library/Caches/qwen3-speech/models/<repo> (the speech-swift loader's folder, honours QWEN3_CACHE_DIR)
+# revision the commit verified with this release. Swift-side models are fetched at exactly this revision. Python-side
+#          models are fetched from `main` (their loaders resolve `main` at run time) and scripts/fetch_models.py reports drift.
+# size_mb  bytes downloaded (the selected files), used for the plan, progress and the size check after download.
+# check    a file that must exist once the model is complete.
+# ram_gb   approximate resident memory while loaded (rounded; measure on your own Mac with Activity Monitor).
+# license  from the model card at the pinned revision; read the card before redistributing anything.
+
+[[model]]
+id = "kws"
+repo = "aufklarer/KWS-Zipformer-3M-CoreML-INT8"
+revision = "45929a20b1d7d9332ee137952b7ff4200eeb72a8"
+tier = "lite"
+dest = "swift"
+size_mb = 4.4
+check = "encoder.mlmodelc"
+ram_gb = 0.05
+license = "apache-2.0"
+role = "wake phrase spotting (\"hey tandem\"), CoreML"
+
+[[model]]
+id = "vad"
+repo = "aufklarer/Silero-VAD-v6.2.1-CoreML"
+revision = "523876545a57961474fee9df913e833e130560b8"
+tier = "lite"
+dest = "swift"
+size_mb = 1.4
+check = "silero_vad.mlmodelc"
+ram_gb = 0.02
+license = "mit"
+role = "voice activity detection, CoreML"
+
+[[model]]
+id = "voiceprint"
+repo = "aufklarer/WeSpeaker-ResNet34-LM-CoreML"
+revision = "b358f33f9e268a15aaf4aae0d4e747b82a8499e6"
+tier = "lite"
+dest = "swift"
+size_mb = 13.3
+check = "wespeaker.mlmodelc"
+ram_gb = 0.05
+license = "mit"
+role = "speaker embedding for the voiceprint gate (only your voice wakes it), CoreML"
+
+[[model]]
+id = "asr"
+repo = "aufklarer/Qwen3-ASR-0.6B-MLX-4bit"
+revision = "bc441bd1e4295c1f42d9879f056049a925b6e013"
+tier = "lite"
+dest = "swift"
+size_mb = 712.8
+check = "model.safetensors"
+ram_gb = 1.0
+license = "apache-2.0"
+role = "speech recognition (Qwen3-ASR 0.6B, 4-bit MLX)"
+
+[[model]]
+id = "kokoro"
+repo = "mlx-community/Kokoro-82M-bf16"
+revision = "a71e4d38b236d968966a2002c4c895dbd12b1c3c"
+tier = "lite"
+dest = "hf"
+size_mb = 389.4
+check = "kokoro-v1_0.safetensors"
+ram_gb = 0.8
+license = "apache-2.0"
+role = "default voice (Kokoro 82M), and the fallback when the streaming voice falls behind"
+
+[[model]]
+id = "kyutai-tts"
+repo = "kyutai/tts-1.6b-en_fr"
+revision = "f65439609986c392cb12df63938abcc550c3fb15"
+tier = "full"
+dest = "hf"
+size_mb = 4068.5
+check = "config.json"
+ram_gb = 2.5
+license = "cc-by-4.0"
+role = "streaming voice (Kyutai DSM TTS 1.6B, 8-bit at load), speaks while the reply is still being written"
+
+[[model]]
+id = "kyutai-voices"
+repo = "kyutai/tts-voices"
+revision = "323332d33f997de8394f24a193e1a76df720e01a"
+tier = "full"
+dest = "hf"
+size_mb = 3.3
+include = "unmute-prod-website/*1e68beda@240.safetensors alba-mackenna/*1e68beda@240.safetensors"
+check = "unmute-prod-website/developer-1.mp3.1e68beda@240.safetensors"
+ram_gb = 0.0
+license = "see model card (per-voice licences)"
+role = "voice conditioning files for the Kyutai voices in the menu (13 files)"
+
+[[model]]
+id = "qwen-tts-custom"
+repo = "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit"
+revision = "41d3337e8b7f2843a75841595fc14e4b9a7a4b96"
+tier = "extra"
+dest = "hf"
+size_mb = 3080.1
+check = "config.json"
+ram_gb = 3.0
+license = "apache-2.0"
+role = "optional Qwen3-TTS voices (Aiden, Ryan, Serena, Vivian)"
+
+[[model]]
+id = "qwen-tts-base"
+repo = "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit"
+revision = "e7dd0585652209fa0d7783659aad4e8a324de11c"
+tier = "extra"
+dest = "hf"
+size_mb = 3104.2
+check = "config.json"
+ram_gb = 3.0
+license = "apache-2.0"
+role = "optional voice cloning from your own reference recording (ref/voice_ref.wav)"
