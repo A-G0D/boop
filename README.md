@@ -12,7 +12,7 @@ A voice agent for macOS. Interrupt a reply or queue a new request.
 git clone https://github.com/A-G0D/boop.git && cd boop
 scripts/setup.sh                                    # speech-swift (pinned, patched), Python envs, agent config, models, app build
 security add-generic-password -s boop -a deepseek -w   # paste your DeepSeek key when asked (or put DEEPSEEK_API_KEY in ~/.config/boop/config.env)
-scripts/test.sh                                     # layer check, Python tests, 16 Swift self-test suites (no mic or models; needs the built app, see Limits)
+scripts/test.sh                                     # layer check, Python tests, 16 Swift self-test suites (no mic or models; needs the built app)
 platform/macos/.build/release/Tandem                # run the dev build (menu-bar app); platform/macos/build_app.sh installs Tandem.app
 ```
 
