@@ -65,9 +65,17 @@ final class AppController: NSObject, NSApplicationDelegate {
     lazy var interject = LiveInterjection(voice: voice)     // live acknowledgements between the user's turn and the answer
     let backchannel = BackchannelDetector()                 // "mm-hm" at user pauses (prototype, UserDefaults `backchannels`, off)
     var specSnapshot: PrefireSnapshot?                      // what the fast layer had when the speculative turn started
-    var followUpSnapshot: (phase: AppState.Phase, reply: String, query: String)?
+    var followUpSnapshot: (phase: AppState.Phase, reply: String, query: String, activity: String)?
     var pendingVoiceSample = false
-    var agentDone = true { didSet { state.turnRunning = !agentDone } }
+    var agentDone = true { didSet { state.turnRunning = !agentDone; state.workHeld = holdingAgent && !agentDone } }
+    // follow-ups during active work (AppController+FollowUp.swift)
+    var followUps = FollowUpQueue() { didSet { state.queued = followUps.items } }
+    var turnLive = false                 // the turn's agent has not been cancelled or finished (agentDone alone cannot tell the two apart)
+    var turnSeq = 0                      // bumped by every new or cancelled turn: async steps of an older one stop
+    var turnStartedAt = Date.distantPast
+    var replySaved = false               // `replyText` is already the last assistant message of the chat
+    var ackPlaying = false               // the voice is only saying "Got it." for a queued follow-up, not the answer
+    var userSaidAt: Date?                // when the message being sent was really said (a queued one: earlier than now)
     var agentFailed = false
     var listeningAfterWake = true
     var lastSpokeAt = Date.distantPast
@@ -78,7 +86,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     // turn-taking: speculative agent start, held output, interruptions
     enum AgentEvent { case activity(String), delta(String), reply(String, Bool) }
     nonisolated let agentToken = Locked<Int>(0)     // bumped on every ask/cancel: late callbacks of a dead turn are dropped
-    var holdingAgent = false                        // agent output is buffered, not shown or spoken (speculation, or the user is talking)
+    var holdingAgent = false { didSet { state.workHeld = holdingAgent && !agentDone } }   // agent output is buffered, not shown or spoken (speculation, or the user is talking)
     var held: [AgentEvent] = []
     struct Spec { let text: String; let startedAt: Date }
     var spec: Spec?                                 // the speculative turn, if one is running
@@ -99,6 +107,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     // MARK: lifecycle
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        LeadEngine.applyEnvironment()   // before any helper process starts
         bus.handler = { [weak self] cmd, args in
             guard let self else { return (false, "Tandem is shutting down.") }
             return await self.handleControl(cmd, args)
@@ -120,7 +129,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             prefire.forcedDraft = PrefireDraft(o)       // test hook: a deliberately wrong draft
             EventLog.write("prefire: forced draft \(prefire.forcedDraft?.json ?? "INVALID")")
         }
-        prefire.start()
+        if !LeadEngine.isLocal { prefire.start() }      // drafts come from a cloud model
         interject.onEvent = { [weak self] in self?.tl("interjection: \($0)") }
         interject.startPrerender(idle: { [weak self] in
             guard let s = self else { return false }
@@ -138,12 +147,24 @@ final class AppController: NSObject, NSApplicationDelegate {
         wake.onWake = { [weak self] d in Task { @MainActor in self?.handleWake(d) } }
         wake.onBargeIn = { [weak self] hit in Task { @MainActor in self?.handleBargeIn(hit) } }
         wake.onUpdate = { [weak self] u in Task { @MainActor in self?.apply(update: u) } }
-        wake.onListenTimeout = { [weak self] in Task { @MainActor in self?.giveUp() } }
+        wake.onListenTimeout = { [weak self] in Task { @MainActor in
+            guard let self, self.mode.get() == .listening else { return }      // a session the app had already left
+            self.giveUp()
+        } }
+        wake.recoverStranded = true
         wake.onPause = { [weak self] text, a in Task { @MainActor in self?.pauseHeard(text, a) } }
         wake.onResume = { [weak self] in Task { @MainActor in self?.userResumed() } }
         if CommandLine.arguments.contains("--fixed-end") { wake.adaptiveTurn = false }
         state.onSubmitTyped = { [weak self] t in self?.submitTyped(t) }
-        state.onEscape = { [weak self] in self?.overlay.escape() }
+        state.onEscape = { [weak self] in
+            guard let self else { return }
+            // Esc on the pill: first stop what is going on, then (pressed again) close it
+            let pillOnly = !self.state.chatOpen && !self.state.showChats && !ScreenshotPreview.shared.isOpen
+            if pillOnly, self.stopWork() { return }
+            self.overlay.escape()
+        }
+        state.onStopWork = { [weak self] in _ = self?.stopWork() }
+        state.onRemoveQueued = { [weak self] id in self?.followUps.remove(id) }
         wire(legacyAgent, chat: nil)
         if VoiceRouter.enabled {
             routerHelper.onEvent = { EventLog.write("router: \($0)") }
@@ -155,7 +176,10 @@ final class AppController: NSObject, NSApplicationDelegate {
             guard let self, self.state.phase != .hidden else { return }
             self.scheduleDismiss(after: 6)            // closed into the pill mid-conversation: the pill's normal timers apply again
         }
-        state.onDismissPill = { [weak self] in self?.dismiss() }
+        state.onDismissPill = { [weak self] in
+            guard let self else { return }
+            if self.holdingAgent, !self.agentDone { self.ignoreFollowUp() } else { self.dismiss() }   // opened over running work: back to it
+        }
         state.onExpand = { [weak self] in self?.overlay.openChat() }
         state.onOpenChat = { [weak self] id in
             guard let self else { return }
@@ -224,7 +248,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         latestLevel.set(rms)
         switch mode.get() {
         case .idle:
-            wake.feed(samples)
+            wake.feed(samples, continuing: true)
         case .listening:
             wake.feedListening(samples)
         case .enrolling:

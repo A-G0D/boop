@@ -220,7 +220,7 @@ extension VoiceStream {
         h?.cancel()
         lock.lock()
         if cancelSnapshot == nil, !queue.isEmpty || fbActive { cancelSnapshot = fullSplitLocked() }
-        outstandingJobs.removeAll(); scheduledEnd = 0
+        outstandingJobs.removeAll(); scheduledEnd = 0; playEpoch += 1
         held.removeAll(); heldSamples = 0; holding = false; holdGen += 1
         streamJob = 0; chunking = false; feedHold = ""; chunker.reset()
         fbActive = false; fbQueue.removeAll(); idleJobs.removeAll()

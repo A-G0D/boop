@@ -10,7 +10,7 @@ extension AgentSession {
     }
 
     func runOneShot(_ text: String, gen: Int, retried: Bool, deep: Bool = false) {
-        let budget = deep ? ThinkingTier.deep : ThinkingTier.start(for: text)
+        let budget = thinkingBudget(for: text, deep: deep)
         try? FileManager.default.createDirectory(atPath: Self.workDir, withIntermediateDirectories: true)
         let resumed = sessionID
         // same prompt shape as the warm path: a clock-free system prompt (a resumed session keeps the system prompt it started with, so a
@@ -29,7 +29,7 @@ extension AgentSession {
 
         var buffer = Data()
         let turn = Turn(gen: gen, text: text, attempt: 0, epoch: 0)
-        turn.deep = budget > 0
+        turn.deep = deep || budget > 0
         turn.resumed = resumed
 
         out.fileHandleForReading.readabilityHandler = { [weak self] handle in
@@ -41,8 +41,7 @@ extension AgentSession {
                 let line = buffer.subdata(in: buffer.startIndex..<nl)
                 buffer.removeSubrange(buffer.startIndex...nl)
                 guard let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
-                self.lock.lock(); let current = (gen == self.generation); self.lock.unlock()
-                if current, !turn.cancelled { for e in turn.parser.feed(obj) { self.onTrace?(e) } }
+                self.emit(turn) { for e in turn.parser.feed(obj) { self.onTrace?(e) } }
                 UsageLog.observe(obj, tally: turn.usage, chat: self.shotsDir?.lastPathComponent, deep: turn.deep, started: turn.started, kind: "oneshot")
                 self.handle(obj, turn: turn, warm: nil)
             }
@@ -54,22 +53,29 @@ extension AgentSession {
             self.lock.lock(); let current = (gen == self.generation) && !turn.cancelled; self.lock.unlock()
             guard current else { return }      // superseded, or replaced by a <think-harder/> retry
             EventLog.write(String(format: "agent finished in %.1fs (status %d)", Date().timeIntervalSince(turn.started), proc.terminationStatus))
-            if let t = turn.finalText, !t.isEmpty, !turn.sawError { self.onReply?(ReplyScrubber.cleanDisplay(t)) }
+            if let t = turn.finalText, !t.isEmpty, !turn.sawError { self.emit(turn) { self.onReply?(ReplyScrubber.cleanDisplay(t)) } }
             else if resumed != nil, !retried, !turn.sawText {
                 // the saved session could not be resumed (expired or gone): start this chat's agent fresh, once
                 EventLog.write("agent: resume of \(resumed ?? "") failed, retrying fresh")
                 self.sessionID = nil; self.onSession?(nil)
                 self.startOneShot(text, retried: true)
             }
-            else { self.onFailure?(turn.finalText ?? "I couldn't reach my agent just now.") }
+            else { self.emit(turn) { self.onFailure?(self.failureText(turn)) } }
         }
 
-        lock.lock(); process = p; lock.unlock()
-        do { try p.run() } catch { onFailure?("I couldn't start my agent: \(error.localizedDescription)"); return }
-        onActivity?("Thinking")
+        // started under the lock: a cancel() that came first means it never starts, one that comes later sees `process` and ends it
+        lock.lock()
+        guard gen == generation else { lock.unlock(); out.fileHandleForReading.readabilityHandler = nil; return }
+        do { try p.run(); process = p } catch {
+            lock.unlock()
+            emit(turn) { onFailure?("I couldn't start my agent: \(error.localizedDescription)") }
+            return
+        }
+        lock.unlock()
+        emit(turn) { onActivity?("Thinking") }
 
         // hard stop so a stuck agent cannot hold the overlay forever
-        DispatchQueue.global().asyncAfter(deadline: .now() + turnTimeout) { [weak self, weak p] in
+        DispatchQueue.global().asyncAfter(deadline: .now() + turnLimit) { [weak self, weak p] in
             guard let self, let p, p.isRunning else { return }
             self.lock.lock(); let current = (gen == self.generation); self.lock.unlock()
             if current { p.terminate() }

@@ -54,6 +54,10 @@ struct LiveStatus: Equatable {
 extension AppState {
     var liveStatus: LiveStatus {
         var s = baseLiveStatus
+        if phase == .listening, workHeld { s.detail = "Still working on the last one" }
+        else if let n = notice, phase != .hidden {
+            if s.kind == .idle { s = LiveStatus(kind: .listening, title: n, detail: nil) } else { s.detail = n }
+        }
         if VoiceRouter.enabled {
             s.chat = chat.current.title
             if let n = routeNote, s.kind != .idle { s.detail = n }

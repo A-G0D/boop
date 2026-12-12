@@ -10,7 +10,17 @@ ENGINE=$1 WT=$2 PROMPT=$3 JOB=$4
 echo $$ > "$JOB/pid"
 TOOLS="Read,Glob,Grep,Edit,Write,Bash(git status:*),Bash(git diff:*),Bash(git add:*),Bash(git commit:*),Bash(git log:*),Bash(ls:*),Bash(cat:*),Bash(rg:*),Bash(pnpm test:*),Bash(pnpm typecheck:*),Bash(npm test:*),Bash(cargo check:*),Bash(cargo test:*),Bash(cargo build:*)"
 cd "$WT" || exit 1
-if [ "$ENGINE" = "deepseek" ]; then
+boop_local_mode && ENGINE=local   # local mode wins over the engine the caller asked for
+if [ "$ENGINE" = "local" ]; then
+  # a bad URL/model lands in err.log and done.json (exit 1); never routed to the cloud
+  if boop_load_local 2> "$JOB/err.log"; then
+    ( BOOP_LOCAL_TIMEOUT_MS=900000 LG_WORKER=1 boop_local_exec claude -p "$(cat "$PROMPT")" --model "$BOOP_LOCAL_MODEL" --output-format json --setting-sources project \
+        --permission-mode acceptEdits --allowedTools "$TOOLS" --disallowedTools "WebFetch,WebSearch,Agent,Task,Workflow" \
+        --no-session-persistence > "$JOB/out.json" 2> "$JOB/err.log" < /dev/null )
+  else
+    false
+  fi
+elif [ "$ENGINE" = "deepseek" ]; then
   boop_load_deepseek_key
   MODEL=${DEEPSEEK_MODEL:-deepseek-flash}
   env -u ANTHROPIC_API_KEY -u CLAUDE_CODE_OAUTH_TOKEN \

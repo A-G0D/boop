@@ -37,6 +37,7 @@ def entity(c, name, chat):
 # ---------------------------------------------------------------- compaction (the only LLM call; runs when a chat is rolled, not per turn)
 def _key():
     k = boop_config.deepseek_key()
+    if boop_config.local_mode(): raise RuntimeError("local mode: no cloud model is called")
     if not k: raise RuntimeError("no DeepSeek key: set DEEPSEEK_API_KEY or ~/.config/boop/config.env")
     return k, boop_config.setting("DEEPSEEK_MODEL", "deepseek-flash")
 

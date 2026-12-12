@@ -53,7 +53,7 @@ extension VoiceStream {
 
     func schedule(_ payload: Data, job: UInt32, silence: Bool) {
         guard let f = format else { return }
-        lock.lock(); let live = outstandingJobs.contains(job) || queue.contains { $0.id == job && $0.done }; lock.unlock()
+        lock.lock(); let live = outstandingJobs.contains(job) || queue.contains { $0.id == job && $0.done }; let epoch = playEpoch; lock.unlock()
         guard live else { return }
         let count = payload.count / 4
         guard let buf = AVAudioPCMBuffer(pcmFormat: f, frameCapacity: AVAudioFrameCount(count)) else { return }
@@ -70,6 +70,7 @@ extension VoiceStream {
         }
         if recordsPlayback { lock.lock(); playedSamples.append(contentsOf: UnsafeBufferPointer(start: buf.floatChannelData![0], count: count)); lock.unlock() }
         lock.lock()
+        guard epoch == playEpoch else { lock.unlock(); return }      // cancelled while the buffer was being filled
         pendingBuffers += 1
         let start = max(scheduledEnd, playedSampleTime())
         scheduledEnd = start + Int64(count)
@@ -78,7 +79,10 @@ extension VoiceStream {
         lock.unlock()
         let done: () -> Void = { [weak self] in
             guard let self else { return }
-            self.lock.lock(); self.pendingBuffers = max(0, self.pendingBuffers - 1); self.lock.unlock()
+            self.lock.lock()
+            guard epoch == self.playEpoch else { self.lock.unlock(); return }
+            self.pendingBuffers = max(0, self.pendingBuffers - 1)
+            self.lock.unlock()
             self.notifyIfChanged()
         }
         if headless {

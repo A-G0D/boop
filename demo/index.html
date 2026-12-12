@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boop: voice turn control (scripted demo)</title>
+<style>
+:root{--fg1:rgba(255,255,255,.93);--fg2:rgba(255,255,255,.78);--fg3:rgba(255,255,255,.62);--fg4:rgba(255,255,255,.52);--fill:rgba(255,255,255,.09);--line:rgba(255,255,255,.09);--strong:rgba(255,255,255,.14);--accent:#8b7cf0;--tint:rgba(25,27,29,.82);--spring:cubic-bezier(.24,1.24,.42,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0d0f14;color:var(--fg1);-webkit-font-smoothing:antialiased;height:100vh;min-height:640px;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit;border:0;background:none}
+button{cursor:pointer}
+button:disabled{cursor:default;opacity:.34}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* desktop and landscape */
+#desk{position:relative;flex:1;min-height:500px;overflow:hidden;background:linear-gradient(180deg,#14203d 0%,#33436b 30%,#8a6f8c 52%,#e3a184 66%,#f0c39a 74%)}
+#desk>svg.land{position:absolute;left:0;bottom:0;width:100%;height:66%}
+.sun{position:absolute;left:68%;top:49%;width:74px;height:74px;border-radius:50%;background:#ffe6c4;box-shadow:0 0 50px 22px rgba(255,214,170,.55),0 0 160px 90px rgba(255,170,140,.28)}
+.stars{position:absolute;inset:0 0 55% 0;background-image:radial-gradient(1px 1px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 120px 80px,#cfe0ff,transparent),radial-gradient(1.4px 1.4px at 210px 45px,#fff,transparent),radial-gradient(1px 1px at 160px 140px,#fff,transparent);background-size:263px 191px;opacity:.55}
+.mist{position:absolute;left:-30%;width:160%;height:70px;background:radial-gradient(ellipse at 30% 50%,rgba(255,226,214,.34),transparent 45%),radial-gradient(ellipse at 72% 50%,rgba(214,205,240,.28),transparent 40%);filter:blur(10px);animation:drift 26s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translateX(12%)}}
+.menubar{position:absolute;inset:0 0 auto 0;height:28px;display:flex;align-items:center;gap:18px;padding:0 14px;font-size:12.5px;background:rgba(14,18,32,.34);backdrop-filter:blur(18px);white-space:nowrap;overflow:hidden;z-index:3}
+.menubar b{font-weight:650}.menubar .r{margin-left:auto;display:flex;gap:14px;align-items:center}
+.batt{width:22px;height:11px;border:1px solid var(--fg3);border-radius:3px;padding:1.5px}.batt i{display:block;width:70%;height:100%;background:var(--fg1);border-radius:1px}
+.notch{position:absolute;top:0;left:50%;width:180px;height:28px;margin-left:-90px;background:#000;border-radius:0 0 11px 11px;z-index:6}
+.tag{position:absolute;left:14px;bottom:12px;font-size:11.5px;padding:5px 10px;border-radius:99px;background:rgba(10,12,20,.66);border:1px solid var(--line);z-index:4;color:var(--fg2)}
+#cap{position:absolute;left:50%;bottom:11px;transform:translate(-50%,8px);max-width:min(460px,58%);font-size:13px;padding:7px 14px;border-radius:99px;background:rgba(10,12,20,.74);border:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:.25s;z-index:5}
+#cap.on{opacity:1;transform:translate(-50%,0)}#cap b{color:#c3b9ff;font-weight:600;margin-right:7px}
+
+/* island */
+#anchor{position:absolute;top:34px;left:50%;width:460px;margin-left:-230px;transform-origin:50% 0;z-index:5}
+#pill{border-radius:32px;background:var(--tint);backdrop-filter:blur(30px) saturate(1.5);border:1px solid var(--line);box-shadow:0 8px 34px rgba(0,0,0,.32);overflow:hidden;transform-origin:50% 0;transition:transform .55s var(--spring),opacity .2s}
+#pill.hidden{transform:translateY(-34px) scale(.39,.12);opacity:0;pointer-events:none}
+.row{height:63px;padding:19px 20px 0 16px;display:flex;align-items:center;gap:10px}
+#mascot{width:44px;height:44px;flex:none;overflow:visible;position:relative;top:-3px}
+#mascot *{transition:transform .35s var(--spring),opacity .2s,fill .25s}
+#status{flex:1;min-width:0}
+.st{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:550;white-space:nowrap}
+.sd{font-size:11px;color:var(--fg4);padding-left:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status>div{animation:fade .18s ease-out}
+@keyframes fade{from{opacity:0}}
+.g{width:14px;height:14px;position:relative;flex:none;display:grid;place-items:center}
+.g.pulse:before{content:"";position:absolute;inset:0;border:1px solid var(--fg2);border-radius:50%;animation:ring 1.4s linear infinite}
+.g.pulse:after{content:"";width:5px;height:5px;border-radius:50%;background:var(--fg1)}
+@keyframes ring{from{transform:scale(.45);opacity:.6}to{transform:scale(1);opacity:0}}
+.g.dots{display:flex;gap:2px}.g.dots i{width:3.2px;height:3.2px;border-radius:50%;background:var(--fg2);animation:dot 1.14s ease-in-out infinite}
+.g.dots i:nth-child(2){animation-delay:.16s}.g.dots i:nth-child(3){animation-delay:.32s}
+@keyframes dot{50%{transform:translateY(-3px)}0%,100%{opacity:.4}}
+.g.spin:after{content:"";width:10px;height:10px;border-radius:50%;border:1.6px solid var(--fg1);border-right-color:transparent;animation:turn .9s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+.g svg{width:13px;height:13px;fill:none;stroke:var(--fg2);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.q{font-size:12px;color:var(--fg4);padding:6px 8px;border-radius:8px}.q:hover:enabled{background:var(--fill)}
+#stop{width:28px;height:28px;display:grid;place-items:center}#stop i{width:9px;height:9px;border-radius:2px;background:var(--fg3)}
+#voice{width:28px;height:28px;flex:none}
+#body{height:84px;overflow-y:auto;scrollbar-width:none;transition:height .5s var(--spring);-webkit-mask-image:linear-gradient(transparent,#000 30px);mask-image:linear-gradient(transparent,#000 30px)}
+#body::-webkit-scrollbar{display:none}
+#msgs{padding:10px 20px 8px;display:flex;flex-direction:column;gap:12px}
+.u{align-self:flex-end;max-width:340px;font-size:14px;line-height:19px;padding:9px 14px;border-radius:18px;background:var(--fill);overflow-wrap:anywhere}
+.u.dim{color:var(--fg3)}
+.a{font-size:14px;line-height:20px;padding-right:24px;overflow-wrap:anywhere}
+.nh{border-left:2px solid var(--strong);padding-left:10px;color:var(--fg4);font-size:13px;line-height:18px}.nh b{display:block;font-size:11px;font-weight:550}
+.mark{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--fg3);margin-left:6px;animation:dot 1.5s infinite}
+.empty{font-size:13px;color:var(--fg4);text-align:center;padding-top:24px}
+#strip{overflow:hidden;height:0;transition:height .5s var(--spring);padding:0 20px}
+#strip div{height:24px;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--fg3);animation:fade .25s}
+#strip div:first-child{margin-top:4px}
+#strip em{width:32px;font-style:normal;font-size:11px;font-weight:550;color:var(--fg4)}
+#strip span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#strip button{width:24px;height:24px;color:var(--fg4)}
+form{height:58px;padding:8px 16px 16px}
+.field{height:34px;border-radius:99px;background:var(--fill);display:flex;align-items:center;padding:0 4px 0 14px}
+.field input{flex:1;min-width:0;font-size:13px;outline:0}.field:focus-within{box-shadow:0 0 0 1.5px var(--accent)}
+.field button{width:27px;height:27px;border-radius:50%;background:#ededf0;color:#3a3a3d;font-weight:700}
+
+/* side notes */
+.side{position:absolute;top:50px;width:262px;border-radius:16px;background:rgba(14,17,28,.68);border:1px solid var(--line);backdrop-filter:blur(16px);padding:14px;z-index:2}
+#rules{left:18px}#trail{right:18px}
+.side h2{font-size:12px;font-weight:600;margin-bottom:9px;display:flex;justify-content:space-between}
+.side h2 span{color:var(--fg4);font-weight:500}
+.rule{padding:6px 9px;border-radius:10px;margin-top:3px;transition:background .25s,box-shadow .25s}
+.rule b{display:block;font-size:12px;font-weight:600}.rule small{font-size:11px;color:var(--fg3);line-height:15px;display:block}
+.rule.hit{background:rgba(139,124,240,.22);box-shadow:inset 0 0 0 1px rgba(139,124,240,.65)}
+.slots{display:flex;gap:5px;margin-bottom:10px}.slots i{flex:1;height:5px;border-radius:3px;background:var(--fill);transition:.3s}.slots i.on{background:var(--accent)}
+#log{list-style:none;font-size:11.5px;line-height:15px;color:var(--fg3)}
+#log li{padding:6px 0;border-top:1px solid var(--line);animation:fade .3s}#log li:first-child{color:var(--fg1)}
+
+/* controls */
+#deck{background:#11131a;border-top:1px solid var(--line);padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px}
+.ctl{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;align-items:center}
+.ctl button{font-size:12.5px;padding:7px 13px;border-radius:99px;background:var(--fill);transition:background .15s,opacity .15s}
+.ctl button:hover:enabled{background:rgba(255,255,255,.17)}
+.ctl button.main{background:#ededf0;color:#202024;font-weight:550}
+.ctl button.ok:enabled{background:var(--accent);color:#0f0d20;font-weight:600}
+.hint{font-size:11.5px;color:var(--fg4);text-align:center}
+@media(max-width:1039px){.side{display:none}}
+@media(max-width:899px){.tag{left:50%;bottom:8px;transform:translateX(-50%);white-space:nowrap}#cap{bottom:42px;max-width:92%}}
+@media(max-width:620px){.menubar .m{display:none}.ctl button{padding:7px 10px}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.12s!important}}
+</style>
+</head>
+<body>
+<main id="desk">
+  <div class="stars"></div><div class="sun"></div>
+  <svg class="land" viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="m1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7d668f"/><stop offset="1" stop-color="#b48a99"/></linearGradient>
+      <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c9968f"/><stop offset=".35" stop-color="#5c5a7e"/><stop offset="1" stop-color="#161c30"/></linearGradient>
+    </defs>
+    <path fill="url(#m1)" d="M0 190L90 130L150 155L260 60L330 120L385 100L470 175L560 140L650 190L760 105L830 135L930 45L1020 130L1090 110L1200 170V300H0Z"/>
+    <path fill="#4d4970" d="M0 230L110 175L190 215L300 160L420 240L520 215L620 255L740 210L850 235L960 160L1060 215L1130 190L1200 225V300H0Z"/>
+    <rect y="268" width="1200" height="152" fill="url(#lake)"/>
+    <path stroke="#ffd9bd" stroke-width="2" opacity=".55" d="M780 286h120M805 300h80M760 318h70M860 336h46M300 310h60M410 345h90"/>
+    <path fill="#2b2e4c" d="M0 225L60 238L130 262L220 270L330 281L0 300ZM1200 232L1120 246L1040 268L930 280L1200 300Z"/>
+    <path fill="#131829" d="M0 270l18-44 12 30 20-62 18 58 14-30 22 56 24-36 18 45 30-20 28 39 60 12 90 14 60 30H0ZM1200 255l-16-40-14 34-18-66-20 62-16-32-20 58-26-30-20 46-34-12-30 36-70 14-80 30-40 65h404Z"/>
+    <path fill="#0b0f1d" d="M0 370Q200 335 420 390T820 400Q1020 350 1200 372V420H0Z"/>
+  </svg>
+  <div class="mist" style="bottom:27%"></div><div class="mist" style="bottom:12%;animation-duration:37s;animation-direction:alternate-reverse"></div>
+  <div class="menubar"><b>Finder</b><span class="m">File</span><span class="m">Edit</span><span class="m">View</span><span class="m">Window</span>
+    <span class="r"><svg width="18" height="15" viewBox="0 0 20 17" fill="#fff" aria-label="Boop menu"><rect x="4" width="4" height="8" rx="2"/><rect x="12" width="4" height="8" rx="2"/><rect x="1" y="5" width="18" height="12" rx="6"/></svg><span class="batt"><i></i></span><span id="clock"></span></span></div>
+  <div class="notch"></div>
+
+  <aside class="side" id="rules">
+    <h2>What your words do <span>FollowUpRule</span></h2>
+    <div class="rule" data-r="queue"><b>Queue</b><small>“Also find coffee.” Runs after the current work, three at most.</small></div>
+    <div class="rule" data-r="replace"><b>Replace</b><small>“No, I meant Sunday.” “Actually…” “…instead.”</small></div>
+    <div class="rule" data-r="stop"><b>Stop</b><small>“Stop”, “wait”, “never mind”. Clears the queue too.</small></div>
+    <div class="rule" data-r="ignore"><b>Keep working</b><small>“Yeah”, “go on”, or a bare “yes”.</small></div>
+    <div class="rule" data-r="interrupt"><b>Interrupt the answer</b><small>Talk while it speaks. The unheard part is kept for “go on”.</small></div>
+    <div class="rule" data-r="confirm"><b>Confirm first</b><small>The queue waits. An earlier “yes” never answers a later question.</small></div>
+  </aside>
+  <aside class="side" id="trail">
+    <h2>Queue <span id="count">0 of 3</span></h2><div class="slots"><i></i><i></i><i></i></div>
+    <h2>Turn by turn</h2><ul id="log" aria-live="polite"></ul>
+  </aside>
+
+  <div id="anchor">
+    <section id="pill" class="hidden" aria-label="Boop voice pill">
+      <div class="row">
+        <svg id="mascot" viewBox="0 0 100 100" aria-hidden="true">
+          <g id="face">
+            <g transform="translate(26.5 32)"><g id="earL"><rect x="-8.5" y="-26" width="17" height="30" rx="8.5" fill="#f6f6f8"/><rect class="in" x="-4" y="-21" width="8" height="17" rx="4" fill="#dcdce0"/></g></g>
+            <g transform="translate(73.5 32)"><g id="earR"><rect x="-8.5" y="-26" width="17" height="30" rx="8.5" fill="#f6f6f8"/><rect class="in" x="-4" y="-21" width="8" height="17" rx="4" fill="#dcdce0"/></g></g>
+            <rect x="8" y="27" width="84" height="70" rx="33" fill="#f6f6f8"/>
+            <ellipse cx="23" cy="69" rx="5.5" ry="3.3" fill="#17171a" opacity=".1"/><ellipse cx="77" cy="69" rx="5.5" ry="3.3" fill="#17171a" opacity=".1"/>
+            <g id="eyes" fill="#17171a"><ellipse class="eye" cx="32.5" cy="58.5" rx="4.4" ry="6.3"/><ellipse class="eye" cx="67.5" cy="58.5" rx="4.4" ry="6.3"/></g>
+            <path id="mouth" fill="#17171a" stroke="#17171a" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+        </svg>
+        <div id="status" role="status"></div>
+        <button id="stop" title="Stop (Esc)" aria-label="Stop Boop"><i></i></button>
+        <button class="q" id="chats">Chats</button>
+        <canvas id="voice" width="56" height="56" aria-hidden="true"></canvas>
+      </div>
+      <div id="body"><div id="msgs"></div></div>
+      <div id="strip"></div>
+      <form id="form"><div class="field"><input id="input" maxlength="120" autocomplete="off" aria-label="Type what you would say" placeholder="Type what you would say"><button aria-label="Send">↑</button></div></form>
+    </section>
+  </div>
+  <div class="tag">Scripted demo · no microphone, no model</div>
+  <div id="cap" aria-hidden="true"></div>
+</main>
+
+<footer id="deck">
+  <div class="ctl">
+    <button class="main" id="tourBtn">Pause tour</button>
+    <button id="bAdd">Add a request</button>
+    <button id="bCut">Interrupt / correct</button>
+    <button id="bYeah">Say “yeah”</button>
+    <button id="bGo">Say “go on”</button>
+    <button id="bStop">Stop · Esc</button>
+    <button id="bSend">Ask it to send</button>
+    <button id="bYes" class="ok">Approve: “yes”</button>
+    <button id="bNo">Decline: “no”</button>
+  </div>
+  <div class="hint">Press any control to take over from the tour. “Add a request” while it works fills the queue.</div>
+</footer>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id), esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const set=s=>new Set(s.split("|"));
+
+/* ---- turn-taking rules, ported from Core/TurnTaking.swift and Core/FollowUpQueue.swift ---- */
+const words=t=>t.toLowerCase().replace(/’/g,"'").split(/[^\p{L}\p{N}']+/u).filter(Boolean);
+const fluff=set("hey|tandem|please|ok|okay|just|now|oh|um|uh|so|alright|all|yeah");
+const stops=set("stop|stop it|stop that|stop talking|stop right there|shut up|shut it|be quiet|quiet|enough|that's enough|that is enough|never mind|nevermind|cancel|cancel that|cancel it|forget it|forget that|drop it|stand down|stop please|i'm good|that's okay|that's ok|no thanks|no thank you|okay stop|stop stop|never mind that|nvm");
+const holds=set("wait|wait wait|wait a second|wait a sec|wait a minute|wait a moment|hold on|hold on a second|hold on a sec|hold on a minute|hold up|hold it|one second|one sec|one moment|just a second|just a sec|just a moment|hang on|hang on a second|hang on a sec|give me a second|give me a sec|give me a moment|pause|pause that|hold|hold on hold on|wait hold on|wait one second");
+const resumes=set("go on|go ahead|continue|keep going|carry on|go on then|finish|finish that|finish what you were saying|keep talking|resume|continue please|you were saying|what were you saying|as you were|sorry go on|sorry go ahead|continue talking|go ahead and finish|okay go on|go on go on|keep going please|continue with that|please continue|please go on|yes go on|yeah go on|yes continue|yes go ahead");
+const backs=set("mm|mmm|mhm|mmhmm|mm-hmm|mmhm|uh-huh|uhhuh|uh|huh|hm|hmm|yeah|yep|yup|ok|okay|right|sure|i|see|got|it|cool|nice|ah|oh|alright|true|exactly|gotcha|aha|ooh|wow|interesting|good|great|fine|yes|indeed|totally|absolutely|um|mm-hm|m-hm|hmmm");
+const backPairs=set("i see|got it|uh huh|mm hmm|oh okay|ah okay|okay cool|okay right|yeah yeah|oh i see|yeah right|oh nice|okay okay|mhm mhm|right right|yeah okay|okay great|ah i see|oh cool|mm yeah|yeah sure|oh wow|hm okay|okay sure|sure sure");
+function core(t){const w=words(t);while(w.length>1&&fluff.has(w[0]))w.shift();while(w.length>1&&["please","tandem"].includes(w[w.length-1]))w.pop();return w.join(" ")}
+function intent(t){const c=core(t);if(!c||c.split(" ").length>7)return"none";return stops.has(c)?"stop":holds.has(c)?"hold":resumes.has(c)?"resume":"none"}
+function isBackchannel(t){
+  const w=words(t).filter(x=>x!=="tandem");
+  if(!w.length||w.length>5||intent(t)!=="none")return false;
+  if(w.every(x=>x.length<=4&&/^[mhua]+$/.test(x)))return true;
+  const s=w.join(" ");
+  if(["god it","got is","got it","got a"].includes(s))return true;
+  return w.length===1?backs.has(w[0]):backPairs.has(s);
+}
+const bareYes=set("yes|yeah|yep|yup|sure|ok|okay|please|confirm|confirmed|proceed|go|ahead|do|it|that|that's|right|correct|fine|thanks|thank|you");
+const bareNo=set("no|nope|nah|don't|dont"), relaxed=set("problem|worries|rush|hurry");
+const leads="i meant|i mean the|i mean|not that|not the|make it|make that|change it|change that|the other one|scratch that|forget that|forget it|forget about|never mind|nevermind|cancel that|cancel this|stop that|stop it|stop doing|stop and|sorry i meant|actually".split("|");
+function decide(t){
+  const i=intent(t);
+  if(i==="stop"||i==="hold")return"stop";
+  if(i!=="none"||isBackchannel(t))return"ignore";
+  const w=core(t).split(" ").filter(Boolean);
+  if(w[0]==="wait"&&w.length>2)w.shift();
+  else if(w.length>3&&["hold","hang"].includes(w[0])&&w[1]==="on")w.splice(0,2);
+  if(!w.length)return"ignore";
+  if(w.length<=4&&w.every(x=>bareYes.has(x)))return"ignore";
+  if(bareNo.has(w[0])){
+    if(w.length>2&&w[1]==="forget")return"queue";
+    if(w.length>1&&relaxed.has(w[1]))return"ignore";
+    return w.every(x=>bareNo.has(x))?"stop":"replace";
+  }
+  if(w[1]==="also"||w[0]==="also")return"queue";
+  const s=w.join(" ")+" ";
+  return w.includes("instead")||leads.some(p=>s.startsWith(p+" "))?"replace":"queue";
+}
+const flips=set("on|off|up|down|not|no|don't|dont|never|before|after|yes|stop|start|open|close|enable|disable|increase|decrease|more|less|first|last");
+const numbers=set("zero|oh|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million");
+function sameRequest(x,y){
+  const norm=s=>words(s).filter(w=>!["um","uh","hey","tandem","please","okay","ok"].includes(w));
+  const a=norm(x),b=norm(y);
+  if(!a.length||!b.length)return false;
+  if(a.join(" ")===b.join(" "))return true;
+  if(b.length>a.length&&a.every((w,i)=>b[i]===w))return["thanks","thank you","right now","for me","now","today","thank you so much","thanks a lot"].includes(b.slice(a.length).join(" "));
+  if(Math.max(a.length,b.length)<5||Math.abs(a.length-b.length)>1)return false;
+  let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;
+  let ea=a.length,eb=b.length;while(ea>i&&eb>i&&a[ea-1]===b[eb-1]){ea--;eb--}
+  if(ea-i>1||eb-i>1)return false;
+  return![...a.slice(i,ea),...b.slice(i,eb)].some(w=>flips.has(w)||numbers.has(w)||/^\d/.test(w));
+}
+const LIMIT=3;
+
+/* ---- scripted answers ---- */
+const scripts=[
+  [/hike|saturday/i,"Checking the weather",5200,"Saturday looks clear until four. The north shore loop is nine kilometres, about three hours. Start by nine, and take a light layer for the ridge, where the wind picks up after noon."],
+  [/sunday/i,"Checking Sunday’s forecast",2600,"Sunday turns to showers around noon, so Saturday is still the better day for the loop."],
+  [/coffee/i,"Searching along the route",3600,"Harbor Roasters opens at seven, two minutes off the road to the trailhead."],
+  [/send|message|text sam/i,"Drafting a message to Sam",4200,"I drafted a note to Sam with the Saturday plan. It leaves your Mac once sent. Do you want me to send it?","confirm"],
+  [/alarm/i,"Setting an alarm",2200,"Your alarm is set for seven thirty on Saturday."],
+  [/pack|checklist/i,"Writing a checklist",3800,"Pack water, a light shell, snacks, and a charged phone. The list is ready."],
+  [/calendar|block/i,"Checking your calendar",3400,"Saturday morning is free, so I can hold nine to one for the hike."],
+  [/park|drive/i,"Looking up parking",3400,"The trailhead lot is small. Arriving before nine should get you a space."]
+];
+const extras=["Also write a packing checklist","Also block time on my calendar","Also look up parking at the trailhead","Also find a coffee place on the way","Also set an alarm for seven thirty"];
+
+/* ---- state ---- */
+let S,tour=true,paused=false,step=0,stepT=0,extra=0,clock=0;
+function reset(){
+  S={open:false,msgs:[],queue:[],turn:null,hearing:null,confirm:false,confirmT:0,resume:"",interrupted:false,notice:"",ack:null,capT:0,qid:0,chats:false,grew:false};
+  $("log").innerHTML="";$("cap").classList.remove("on");hit("");
+}
+function hit(r){document.querySelectorAll(".rule").forEach(e=>e.classList.toggle("hit",e.dataset.r===r))}
+function log(t,r){const l=$("log");l.insertAdjacentHTML("afterbegin",`<li>${esc(t)}</li>`);while(l.children.length>6)l.lastChild.remove();if(r)hit(r)}
+function caption(who,text,ms=2400){$("cap").innerHTML=`<b>${who}</b>${esc(text)}`;$("cap").classList.add("on");S.capT=ms}
+
+function startTurn(text){
+  const sc=scripts.find(s=>s[0].test(text));
+  let [,activity,work,reply,kind]=sc||[0,"Working on it",3200,"This walkthrough is scripted, so there is no real answer for that. In Boop the agent would now work on your request."];
+  const answering=S.confirm;
+  if(/^\s*(yes|yeah|yep|sure|confirm|go ahead|do it)\b/i.test(text)){
+    activity=answering?"Sending to Sam":"Thinking";work=answering?1800:900;kind="";
+    reply=answering?"Sent. Sam has the Saturday plan.":"Nothing is waiting for a yes right now.";
+  }else if(/^\s*(no|nope|don't)\b/i.test(text)&&answering){activity="Thinking";work=900;kind="";reply="Okay, I won’t send it. The draft stays on your Mac."}
+  S.open=true;S.confirm=false;S.notice="";S.interrupted=false;
+  S.msgs.push({who:"u",text});
+  S.turn={text,activity,work,words:reply.split(" "),kind,t:0,sp:0,speaking:false,msg:null};
+}
+function speak(t){
+  t.speaking=true;t.sp=0;t.msg={who:"a",text:"",live:true};S.msgs.push(t.msg);S.notice="";
+  if(t.kind==="confirm")S.confirm=true;
+}
+/* stop the voice and the agent, keeping what was and was not heard */
+function cut(){
+  const t=S.turn;S.turn=null;S.ack=null;
+  if(!t||!t.speaking)return;
+  const n=Math.min(t.words.length,Math.max(1,Math.floor(t.sp/230))), rest=t.words.slice(n).join(" ");
+  t.msg.live=false;t.msg.text=t.words.slice(0,n).join(" ");t.msg.cut=rest;
+  S.resume=rest;S.interrupted=!!rest;
+}
+function doStop(said="stop"){
+  const dropped=S.queue.length, wasAsking=S.confirm, active=!!(S.turn||dropped);
+  S.queue=[];S.hearing=null;S.notice="";
+  if(!active){if(intent(said)!=="hold"){S.open=false;S.confirm=false;log("Nothing was running, so the pill closes."+(wasAsking?" Nothing was approved.":""),"stop")}return}
+  S.confirm=false;
+  cut();S.interrupted=false;
+  const msg=dropped?`Okay. I dropped the ${dropped} waiting too.`:"Okay.";
+  S.ack={t:1100};caption("Boop","Okay.");
+  log(msg+(wasAsking?" Nothing was approved.":""),"stop");
+}
+/* words arrive: the pill listens, then decides */
+function say(text){
+  text=text.trim();if(!text)return;
+  const i=intent(text);
+  if(S.turn&&S.turn.speaking){
+    caption("You",text);
+    if(i==="stop"||i==="hold"){doStop(text);return}
+    if(isBackchannel(text)){log(`“${text}” while speaking: just listening noise.`,"ignore");return}
+    cut();log("You spoke over the answer, so it stopped at once.","interrupt");
+  }
+  S.open=true;S.chats=false;S.ack=null;S.confirmT=0;
+  S.hearing={text,words:text.split(/\s+/),t:0};
+}
+function heard(h){
+  const text=h.text, i=intent(text);
+  S.hearing=null;S.interrupted=false;
+  if(i==="stop"||i==="hold"){doStop(text);return}
+  if(i==="resume"&&S.resume){
+    const rest=S.resume;S.resume="";S.turn={text,words:rest.split(" "),kind:S.confirm?"confirm":"",work:0,t:0};
+    speak(S.turn);log("“Go on”: speaks the unheard part, without asking the agent again.","interrupt");return;
+  }
+  if(S.turn){
+    const a=decide(text);
+    if(a==="stop"){doStop(text);return}
+    if(a==="replace"){cut();log(`Correction: the running work is dropped for “${text}”.`,"replace");S.resume="";startTurn(text);return}
+    if(a==="ignore"){S.notice="Still working on it";log(`“${text}” asks for nothing new. Work continues.`,"ignore");return}
+    let added="queued";
+    if(S.queue.some(q=>sameRequest(q.text,text)))added="duplicate";
+    else if(S.queue.length>=LIMIT)added="full";
+    else S.queue.push({id:++S.qid,text});
+    S.notice=added==="full"?`Already ${LIMIT} waiting, not added`:"";
+    caption("Boop",added==="full"?"I already have three waiting.":"Got it.",1800);
+    log(added==="queued"?`Queued ${S.queue.length} of ${LIMIT}: “${text}”.`:added==="full"?"Queue full. The request was not added.":"Already waiting, so it is not added twice.","queue");
+    return;
+  }
+  S.resume="";startTurn(text);log(`New turn: “${text}”.`);
+}
+function startNext(evenIfAsked){
+  if(!S.queue.length||S.turn||S.hearing)return false;
+  if(!evenIfAsked&&S.confirm){S.notice="Waiting for your answer first";log("Queue waits: you were asked to confirm.","confirm");return false}
+  const q=S.queue.shift();S.confirm=false;startTurn(q.text);
+  log(`Next follow-up starts: “${q.text}”.`,"queue");return true;
+}
+function finishTurn(){
+  const t=S.turn;S.turn=null;t.msg.live=false;t.msg.text=t.words.join(" ");S.resume="";
+  if(t.kind==="confirm"){
+    S.confirm=true;S.confirmT=0;
+    if(!startNext(false)&&!S.queue.length)log("Boop asked before sending. Say yes or no.","confirm");
+  }else startNext(false);
+}
+
+/* ---- tour: [condition, delay ms, action] ---- */
+const working=()=>S.turn&&!S.turn.speaking&&!S.hearing, idle=()=>!S.turn&&!S.hearing&&!S.ack&&!S.queue.length;
+const script=[
+  [()=>true,500,()=>say("Plan my Saturday hike by the lake")],
+  [working,1100,()=>say("Also find a coffee place on the way")],
+  [()=>S.turn&&S.turn.speaking&&S.turn.sp>2900,0,()=>say("Actually, what about Sunday instead?")],
+  [()=>working()&&S.queue.length===0,900,()=>say("Yeah")],
+  [idle,1800,()=>say("Send Sam the plan")],
+  [working,900,()=>say("Also set an alarm for seven thirty")],
+  [()=>S.confirm&&!S.turn&&!S.hearing,2800,()=>say("Yes, send it")],
+  [idle,3600,()=>{S.open=false;log("The conversation closes. The tour starts again.");hit("")}],
+  [()=>true,2000,()=>{reset();step=-1}]
+];
+
+function update(dt){
+  clock+=dt;
+  if(S.capT>0&&(S.capT-=dt)<=0)$("cap").classList.remove("on");
+  if(S.ack&&(S.ack.t-=dt)<=0){S.ack=null}
+  const h=S.hearing;
+  if(h){h.t+=dt;caption("You",h.words.slice(0,Math.ceil(h.t/150)).join(" "),900);if(h.t>h.words.length*150+650)heard(h)}
+  const t=S.turn;
+  if(t){
+    if(!t.speaking){t.t+=dt;if(t.t>=t.work&&!S.hearing){speak(t)}}
+    else{
+      t.sp+=dt;t.msg.text=t.words.slice(0,Math.ceil(t.sp/230)).join(" ");
+      if(t.sp>t.words.length*230+350)finishTurn();
+    }
+  }
+  if(S.confirm&&!S.turn&&!S.hearing){
+    S.confirmT+=dt;
+    if(S.confirmT>14000){
+      S.confirm=false;S.notice="";log("No answer. That never counts as a yes.","confirm");
+      if(!startNext(true))S.open=false;
+    }
+  }
+  if(tour){
+    const s=script[step];
+    if(s&&s[0]()){stepT+=dt;if(stepT>=s[1]){stepT=0;s[2]();step++}}
+  }
+}
+
+/* ---- view ---- */
+const icons={
+  writing:'<svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h12M3 18h16"/></svg>',
+  speaking:'<svg viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>',
+  interrupted:'<svg viewBox="0 0 24 24"><path d="M7 12V6a1.5 1.5 0 0 1 3 0V4.500a1.5 1.5 0 0 1 3 0V6a1.500 1.500 0 0 1 3 0v2a1.500 1.500 0 0 1 3 0v6a7 7 0 0 1-12 5l-3.500-5a1.500 1.500 0 0 1 2.500-1.500L7 14z"/></svg>'
+};
+const glyph=k=>`<span class="g ${k==="listening"?"pulse":k==="thinking"?"dots":k==="tool"?"spin":""}">${k==="thinking"?"<i></i><i></i><i></i>":icons[k]||""}</span>`;
+function voiceMode(){return S.ack||S.turn&&S.turn.speaking&&!S.hearing?"speaking":S.hearing?"listening":S.turn?"thinking":"idle"}
+function status(){
+  let k="",title="",detail="";
+  if(S.hearing){
+    if(S.interrupted){k="interrupted";title="Interrupted";detail="Listening to you"}
+    else{k="listening";title="Hearing you"}
+    if(S.turn)detail="Still working on the last one";
+    return[k,title,detail];
+  }
+  if(S.ack){k="speaking";title="Speaking"}
+  else if(S.turn&&S.turn.speaking){k="speaking";title="Speaking";detail="Also on screen"}
+  else if(S.turn){
+    if(S.turn.t<900){k="thinking";title="Thinking"}else{k="tool";title=S.turn.activity;detail="Tool running"}
+  }
+  if(S.notice){if(k)detail=S.notice;else{k="listening";title=S.notice}}
+  return[k,title,detail];
+}
+const last={};
+function html(id,v){if(last[id]!==v){last[id]=v;$(id).innerHTML=v;return true}return false}
+function render(){
+  $("pill").classList.toggle("hidden",!S.open);
+  $("pill").inert=!S.open;
+  const [k,title,detail]=status();
+  html("status",k?`<div><div class="st">${glyph(k)}${esc(title)}</div>${detail?`<div class="sd">${esc(detail)}</div>`:""}</div>`:"");
+  $("stop").style.display=S.turn||S.ack?"":"none";
+  $("chats").textContent=S.chats?"Back":"Chats";
+  let m=S.chats
+    ?`<div class="a">This demo chat<br><span class="empty">${S.msgs.length} messages, kept only on this page</span></div>`
+    :S.msgs.map(x=>x.who==="u"?`<div class="u">${esc(x.text)}</div>`
+      :`<div class="a">${esc(x.text)}${x.live?'<i class="mark"></i>':""}</div>${x.cut?`<div class="nh"><b>Not heard, you spoke over me</b>${esc(x.cut)}</div>`:""}`).join("");
+  const h=S.hearing;
+  if(h&&!S.chats)m+=`<div class="u dim">${esc(h.words.slice(0,Math.ceil(h.t/150)).join(" "))}</div>`;
+  const changed=html("msgs",m||'<div class="empty">Nothing here yet. Say “hey tandem” or type below.</div>');
+
+  const rows=S.chats?[]:S.queue;
+  html("strip",rows.map((q,i)=>`<div><em>${i?"Then":"Next"}</em><span>${esc(q.text)}</span><button type="button" data-id="${q.id}" title="Remove" aria-label="Remove queued follow-up: ${esc(q.text)}">✕</button></div>`).join(""));
+  const stripH=rows.length?rows.length*24+8:0;
+  $("strip").style.height=stripH+"px";
+
+  const desk=$("desk"), avail=desk.clientHeight-34-(desk.clientWidth<900?76:44);
+  const scale=Math.min(1,(desk.clientWidth-16)/460,avail/400);
+  $("anchor").style.transform=`scale(${scale})`;
+  const cap=Math.max(130,Math.min(360,avail/scale-121-80));
+  const want=Math.max(84,$("msgs").offsetHeight);
+  if(!S.msgs.length)S.grew=false;else if(want>=cap)S.grew=true;
+  const bodyH=(S.chats||S.grew?cap:Math.min(cap,want))+"px";
+  if(last.bodyH!==bodyH){last.bodyH=bodyH;$("body").style.height=bodyH}
+  if(changed||S.turn)$("body").scrollTop=$("body").scrollHeight;
+
+  $("count").textContent=`${S.queue.length} of ${LIMIT}`;
+  document.querySelectorAll(".slots i").forEach((e,i)=>e.classList.toggle("on",i<S.queue.length));
+  $("tourBtn").textContent=!tour?"Restart tour":paused?"Resume tour":"Pause tour";
+  $("bCut").disabled=!S.turn||!!S.hearing;
+  $("bYeah").disabled=!S.turn||!!S.hearing;
+  $("bGo").disabled=!S.resume||!!S.turn||!!S.hearing;
+  $("bStop").disabled=!(S.turn||S.queue.length||S.confirm);
+  $("bAdd").disabled=$("bSend").disabled=!!(S.hearing||S.turn&&S.turn.speaking);
+  $("bYes").disabled=$("bNo").disabled=!S.confirm||!!S.turn||!!S.hearing;
+  face();
+}
+function face(){
+  const mode=voiceMode(), asking=S.confirm&&!S.turn&&!S.hearing;
+  const ear=S.interrupted?[-28,28]:mode==="listening"?[-4,4]:mode==="thinking"?[-20,6]:asking?[-34,14]:[-14,14];
+  $("earL").style.transform=`rotate(${ear[0]}deg)`;$("earR").style.transform=`rotate(${ear[1]}deg)`;
+  document.querySelectorAll("#mascot .in").forEach(e=>e.style.fill=mode==="listening"?"var(--accent)":"#dcdce0");
+  const blink=clock%3800<140;
+  document.querySelectorAll(".eye").forEach(e=>{e.setAttribute("ry",blink?.6:S.interrupted?7.2:6.3)});
+  $("eyes").style.transform=mode==="thinking"?`translate(${Math.sin(clock/700)*2.5}px,-3px)`:"none";
+  const open=mode==="speaking"?2+5*Math.abs(Math.sin(clock/90)*Math.sin(clock/270)):0;
+  $("mouth").setAttribute("d",open?`M44 70Q50 74 56 70Q50 ${74+open*1.7} 44 70Z`:S.interrupted?"M46 72Q50 71 54 72":"M43.500 70Q50 76 56.500 70");
+  $("face").style.transform=`translateY(${mode==="speaking"?Math.sin(clock/160):Math.sin(clock/700)*.8}px)`;
+}
+/* voice icon: the audio-lines bars and loader from UI/VoiceIcon.swift (Lucide geometry, ISC) */
+const bars=[[2,1.5],[6,5.5],[10,9],[14,3.5],[18,6.5],[22,1.5]], halves=bars.map(b=>b[1]);
+function drawVoice(){
+  const c=$("voice").getContext("2d"), mode=voiceMode(), t=clock/1000, k=56/24;
+  c.clearRect(0,0,56,56);c.fillStyle="rgba(255,255,255,.05)";c.beginPath();c.arc(28,28,28,0,7);c.fill();
+  c.lineWidth=2*k;c.lineCap="round";
+  const line=(x1,y1,x2,y2,a)=>{c.strokeStyle=`rgba(255,255,255,${a})`;c.beginPath();c.moveTo(x1*k,y1*k);c.lineTo(x2*k,y2*k);c.stroke()};
+  if(mode==="thinking"){
+    for(let i=0;i<8;i++){const d=((t*6-i)%8+8)%8, a=i*Math.PI/4-Math.PI/2;
+      line(12+6*Math.cos(a),12+6*Math.sin(a),12+10*Math.cos(a),12+10*Math.sin(a),.22+.68*Math.pow(Math.max(0,1-d/5),1.6))}
+    return;
+  }
+  bars.forEach(([x,h],i)=>{
+    const goal=mode==="speaking"?h*(.4+.7*Math.abs(Math.sin(t*9.1+i*1.7)))
+      :mode==="listening"?.3+5*Math.abs(Math.sin(t*8.3+i*1.9))*(i===2||i===3?1:.6)
+      :h*(.82+.18*Math.sin(t*1.4-i*.75));
+    halves[i]+=(Math.min(10,goal)-halves[i])*.3;
+    line(x,11.75-halves[i],x,11.75+halves[i],.82);
+  });
+}
+
+/* ---- controls ---- */
+function takeOver(){tour=false;paused=false}
+function act(id,fn){$(id).onclick=()=>{takeOver();fn();render()}}
+$("tourBtn").onclick=()=>{if(tour)paused=!paused;else{reset();tour=true;paused=false;step=stepT=0}render()};
+act("bAdd",()=>{
+  if(!S.turn){say(S.msgs.length?extras[extra++%extras.length].replace(/^Also (\w)/,(m,c)=>c.toUpperCase()):"Plan my Saturday hike by the lake");return}
+  const fresh=extras.find(e=>!S.queue.some(q=>sameRequest(q.text,e))&&!sameRequest(S.turn.text,e));
+  const text=fresh||extras[extra++%extras.length];
+  S.turn.work=Math.max(S.turn.work,S.turn.t+3500);say(text); // the scripted work lasts longer, leaving time to add more
+});
+act("bCut",()=>say(S.turn&&/sunday/i.test(S.turn.text)?"No, I meant the Saturday hike":"Actually, what about Sunday instead?"));
+act("bYeah",()=>say("Yeah"));
+act("bGo",()=>say("Go on"));
+act("bStop",()=>doStop());
+act("stop",()=>doStop());
+act("bSend",()=>say(S.turn?"Also send Sam the plan":"Send Sam the plan"));
+act("bYes",()=>say("Yes, send it"));
+act("bNo",()=>say("No, don't send it"));
+act("chats",()=>{S.chats=!S.chats});
+$("strip").onclick=e=>{const b=e.target.closest("button");if(!b)return;takeOver();S.queue=S.queue.filter(q=>q.id!==+b.dataset.id);log("Removed a queued follow-up.");render()};
+$("input").onfocus=()=>{takeOver();render()};
+$("form").onsubmit=e=>{e.preventDefault();takeOver();say($("input").value);$("input").value="";render()};
+addEventListener("keydown",e=>{if(e.key==="Escape"){takeOver();doStop();render()}});
+const tick=()=>{$("clock").textContent=new Date().toLocaleString("en-US",{weekday:"short",hour:"numeric",minute:"2-digit"})};
+tick();setInterval(tick,20000);
+
+reset();S.open=true;
+let prev=performance.now();
+function frame(now){
+  const dt=Math.min(100,now-prev);prev=now;
+  if(!paused){update(dt);drawVoice()}
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -63,3 +63,48 @@ boop_load_anthropic_key() {
   [ -n "$k" ] || return 1
   export ANTHROPIC_API_KEY="$k"
 }
+
+# boop_local_mode: true when the app asked for the local engine (TANDEM_LEAD=local). No cloud model may be called then.
+boop_local_mode() { [ "${TANDEM_LEAD:-}" = "local" ]; }
+
+# boop_load_local: validates BOOP_LOCAL_URL (env -> config.env, default http://127.0.0.1:11434) and BOOP_LOCAL_MODEL (no default)
+# and exports both. Only http(s) to exactly 127.0.0.1 / localhost / [::1], optional numeric port, optional plain path.
+# Anything else (userinfo, lookalike hosts, whitespace, query, fragment) is refused. Returns 1 with a message on stderr.
+boop_load_local() {
+  local url model re_url re_model
+  re_url='^https?://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]{1,5})?(/[A-Za-z0-9._~%/-]*)?$'
+  re_model='^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$'
+  url=$(boop_setting BOOP_LOCAL_URL http://127.0.0.1:11434)
+  model=$(boop_setting BOOP_LOCAL_MODEL)
+  if [[ ! $url =~ $re_url ]]; then
+    echo "Local engine: BOOP_LOCAL_URL is not allowed. Use http://127.0.0.1:PORT (or localhost / [::1]); nothing else is accepted." >&2
+    return 1
+  fi
+  if [ -z "$model" ]; then
+    echo "Local engine: BOOP_LOCAL_MODEL is not set. Set it to the model name your local server serves (env or config.env)." >&2
+    return 1
+  fi
+  if [[ ! $model =~ $re_model ]]; then
+    echo "Local engine: BOOP_LOCAL_MODEL has characters that are not allowed in a model name." >&2
+    return 1
+  fi
+  url=${url%/}
+  export BOOP_LOCAL_URL="$url" BOOP_LOCAL_MODEL="$model"
+}
+
+# boop_local_exec CMD...: validates the local settings, then execs CMD with the local routing environment and no cloud
+# credentials or proxies. Never falls back: on a bad setting it prints the reason and returns 1 without running CMD.
+# Run it in a subshell when the caller must continue, e.g. OUT=$(boop_local_exec claude ...). Optional BOOP_LOCAL_TIMEOUT_MS.
+boop_local_exec() {
+  boop_load_local || return 1
+  local m=$BOOP_LOCAL_MODEL
+  exec env -u ANTHROPIC_API_KEY -u CLAUDE_CODE_OAUTH_TOKEN -u CLAUDE_CODE_USE_BEDROCK -u CLAUDE_CODE_USE_VERTEX \
+    -u CLAUDE_CODE_USE_FOUNDRY -u ANTHROPIC_CUSTOM_HEADERS -u DEEPSEEK_API_KEY -u DEEPSEEK_BASE_URL -u CLAUDE_CODE_EXTRA_BODY \
+    -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
+    "NO_PROXY=127.0.0.1,localhost,::1,[::1]" "no_proxy=127.0.0.1,localhost,::1,[::1]" \
+    ANTHROPIC_BASE_URL="$BOOP_LOCAL_URL" ANTHROPIC_AUTH_TOKEN=local \
+    ANTHROPIC_MODEL="$m" ANTHROPIC_DEFAULT_OPUS_MODEL="$m" ANTHROPIC_DEFAULT_SONNET_MODEL="$m" \
+    ANTHROPIC_DEFAULT_HAIKU_MODEL="$m" ANTHROPIC_SMALL_FAST_MODEL="$m" CLAUDE_CODE_SUBAGENT_MODEL="$m" \
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 API_TIMEOUT_MS="${BOOP_LOCAL_TIMEOUT_MS:-300000}" UG_OFF=1 \
+    "$@"
+}

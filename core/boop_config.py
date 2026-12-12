@@ -67,11 +67,20 @@ def _keychain(account):
         return None
 
 
+def local_mode():
+    """True when the app asked for the local engine (TANDEM_LEAD=local): no cloud model may be called."""
+    return os.environ.get("TANDEM_LEAD") == "local"
+
+
 def deepseek_key():
+    if local_mode():
+        return None
     return os.environ.get("DEEPSEEK_API_KEY") or _keychain("deepseek") or _read_env_file(CONFIG_FILE).get("DEEPSEEK_API_KEY") or None
 
 
 def anthropic_key():
+    if local_mode():
+        return None
     return os.environ.get("ANTHROPIC_API_KEY") or _keychain("anthropic") or _read_env_file(CONFIG_FILE).get("ANTHROPIC_API_KEY") or None
 
 
@@ -108,6 +117,8 @@ def agent_home():
 
 def load_secrets_into_env():
     """Export DEEPSEEK_API_KEY / ANTHROPIC_API_KEY (and optional model/base-url overrides) from the lookup chain."""
+    if local_mode():
+        return
     k = deepseek_key()
     if k:
         os.environ["DEEPSEEK_API_KEY"] = k

@@ -1,14 +1,17 @@
 # Boop
 
-A local-first personal voice agent: say its name, talk naturally, and it works on your computer while it keeps talking.
-Wake word, voice activity and turn-taking, barge-in, local text-to-speech, a warm DeepSeek agent per chat, memory, tools with
-spoken-confirmation gates, and a small mascot UI. The macOS app is working; Windows is planned (`docs/PORTING.md`).
-(Working name in the code is still *Tandem*; the rename is one separate commit.)
+Boop is a voice agent for my Mac. I wanted to give it another task while it was working, or cut in while it was talking.
+
+[![Boop · Scripted interaction](demo/preview.gif)](demo/index.html)
+
+**[Download the demo](https://github.com/A-G0D/boop/raw/refs/heads/main/demo/index.html)** and open it in a browser. No installation or API key required.
+
+Try a scripted conversation with the queue and interruption controls. The walkthrough uses no microphone or model. The Swift app uses local speech and defaults to DeepSeek for answers. [Local model setup and audio requirements](IMPLEMENTATION.md#usage).
 
 ## Quickstart (macOS 15+, Apple silicon, Xcode)
 
 ```sh
-git clone <this repo> boop && cd boop
+git clone https://github.com/A-G0D/boop.git && cd boop
 scripts/setup.sh                                    # speech-swift (pinned, patched), Python envs, agent config, models, app build
 security add-generic-password -s boop -a deepseek -w   # paste your DeepSeek key when asked (or put DEEPSEEK_API_KEY in ~/.config/boop/config.env)
 scripts/test.sh                                     # layer check, Python tests, 16 Swift self-test suites (no mic or models; needs the built app, see Limits)
@@ -16,6 +19,8 @@ platform/macos/.build/release/Tandem                # run the dev build (menu-ba
 ```
 
 `scripts/setup.sh --check` reports what is missing without changing anything; `--full` adds the Kyutai streaming voice.
+
+Talking while it works, stopping it, and answering from a model on this Mac: see `IMPLEMENTATION.md`.
 
 ## Where things are
 

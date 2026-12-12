@@ -4,8 +4,8 @@ extension AgentSession {
     // MARK: event handling (both paths)
 
     func handle(_ obj: [String: Any], turn: Turn, warm w: WarmProc?) {
-        lock.lock(); let current = (turn.gen == generation) && !turn.cancelled; lock.unlock()
-        guard current else { return }
+        lock.lock(); defer { lock.unlock() }      // held through the callbacks: see emit()
+        guard turn.gen == generation, !turn.cancelled else { return }
         switch obj["type"] as? String {
         case "assistant":
             guard let message = obj["message"] as? [String: Any], let content = message["content"] as? [[String: Any]] else { return }
@@ -82,6 +82,7 @@ extension AgentSession {
         case "Bash":
             let cmd = (input["command"] as? String) ?? ""
             if cmd.contains("delegate.sh") {
+                if LeadEngine.isLocal { return "Asking a local worker" }
                 if cmd.contains(" haiku") { return "Asking a Haiku worker" }
                 return "Asking DeepSeek"
             }
@@ -92,7 +93,7 @@ extension AgentSession {
                 switch String(tool.dropFirst("mcp__tandem-tools__".count)) {
                 case "projects_list", "project_overview", "project_changes", "project_todos": return "Checking your projects"
                 case "project_read", "project_search": return "Looking through the code"
-                case "project_ask": return "Asking DeepSeek about it"
+                case "project_ask": return LeadEngine.isLocal ? "Asking a local worker about it" : "Asking DeepSeek about it"
                 case "project_action": return "Running a project check"
                 case "project_task": return "Setting up a worker"
                 case "jobs", "job_result", "job_cancel": return "Checking your tasks"

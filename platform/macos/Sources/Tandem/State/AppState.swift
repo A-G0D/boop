@@ -47,7 +47,14 @@ final class AppState: ObservableObject {
     /// The pill's message list can scroll no further down (or fits entirely): a scroll down then expands the pill.
     var innerAtBottom = true
     /// An agent turn is running (set by the controller): the pill must not be dismissed by a stray click meanwhile.
-    var turnRunning = false
+    @Published var turnRunning = false
+    /// The user is talking while a turn keeps working underneath (its output is held until the words are understood).
+    @Published var workHeld = false
+    /// Follow-ups waiting for the running turn, oldest first.
+    @Published var queued: [QueuedFollowUp] = []
+    @Published var notice: String?               // one short line in the status area, until the next turn
+    var onStopWork: (() -> Void)?                // the Stop control: end the voice, the running turn and the queue
+    var onRemoveQueued: ((UUID) -> Void)?
     @Published var chatLayer = false             // the large chat view is drawn (open, or animating out); the pill is not drawn meanwhile
     var onExpand: (() -> Void)?                  // the pill's Expand control: open the large chat view
     var onDismissPill: (() -> Void)?             // a click outside the pill: fold it away

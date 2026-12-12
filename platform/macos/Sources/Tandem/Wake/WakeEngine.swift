@@ -114,7 +114,8 @@ final class WakeEngine {
     func setFollowUp(_ value: Bool) {
         queue.async {
             self.processor?.followUp = value
-            if value { self.processor?.endSession() }
+            // an interruption may have opened a listening session a moment ago (onBargeIn is still on its way to the app): keep it
+            if value, !(self.processor?.listening ?? false) { self.processor?.endSession() }
         }
     }
 
@@ -143,9 +144,15 @@ final class WakeEngine {
         }
     }
 
-    func feed(_ samples: [Float]) {
+    /// `continuing` (the app): a session the engine has just opened collects this audio even though the app has not switched to
+    /// `feedListening` yet, so the first words of an interruption are not lost, and a session the app never takes up still ends.
+    func feed(_ samples: [Float], continuing: Bool = false) {
         queue.async { [weak self] in
-            guard let self, !self.suspended, let processor = self.processor, !processor.listening else { return }
+            guard let self, !self.suspended, let processor = self.processor else { return }
+            if processor.listening {
+                if continuing { self.collect(samples, processor) }
+                return
+            }
             let hit = processor.process(samples)
             if self.look != nil, hit == nil { self.stepLook(processor); return }
             if let hit {
@@ -162,12 +169,27 @@ final class WakeEngine {
     /// the first short pause, and when the turn then ends that transcript is the final one (no second recognizer run).
     func feedListening(_ samples: [Float]) {
         queue.async { [weak self] in
-            guard let self, let processor = self.processor, processor.listening, let transcriber = self.transcriber else { return }
-            let ev = processor.feedListening(samples)
-            if processor.takeResume() { self.pauseCache = nil; self.onResume?() }
-            if self.adaptiveTurn, processor.takePause(), self.pauseInFlight == nil, !processor.holding { self.startPauseJob(processor, transcriber) }
-            self.handle(ev, processor, transcriber)
+            guard let self, let processor = self.processor else { return }
+            guard processor.listening else {
+                // the app is listening but the session was already ended (two events crossed): after ~1 s say so instead of waiting forever
+                self.strandedSamples += samples.count
+                if self.recoverStranded, self.strandedSamples >= 16_000 { self.strandedSamples = 0; self.onListenTimeout?() }
+                return
+            }
+            self.collect(samples, processor)
         }
+    }
+    /// The app turns this on; recordings replayed through the engine feed both paths at once and must not time out.
+    var recoverStranded = false
+    private var strandedSamples = 0
+
+    private func collect(_ samples: [Float], _ processor: WakeProcessor) {
+        strandedSamples = 0
+        guard let transcriber else { return }
+        let ev = processor.feedListening(samples)
+        if processor.takeResume() { pauseCache = nil; onResume?() }
+        if adaptiveTurn, processor.takePause(), pauseInFlight == nil, !processor.holding { startPauseJob(processor, transcriber) }
+        handle(ev, processor, transcriber)
     }
 
     private func handle(_ ev: WakeProcessor.ListenEvent, _ processor: WakeProcessor, _ transcriber: Transcriber) {

@@ -7,8 +7,7 @@ answer as text followed by one `[screenshot: /abs/path.png]` line per image (the
 Env contract: TANDEM_SHOTS_DIR = folder for the PNGs (the app sets it per chat). If unset, the PNGs go to
 ~/Library/Application Support/Tandem/shots-tmp/ and files older than a day there are deleted on each call.
 Privacy: the (downscaled) screenshots are sent to Anthropic's cloud. Nothing is OCR'd; no fake descriptions are ever made."""
-import os, sys, re, json, time, subprocess, shutil
-import sys
+import os, sys, re, json, time, subprocess
 from pathlib import Path as _P
 sys.path.insert(0, str(_P(__file__).resolve().parents[2] / "core"))
 import boop_config
@@ -36,6 +35,15 @@ INSTRUCTIONS = (
     "name the frontmost app and window; read out text that matters to the question; NEVER repeat passwords, API keys, tokens, "
     "card or other personal numbers, say 'a secret is visible' instead; say so when something is cut off or unreadable; "
     "say which display (1, 2, ...) something is on when there is more than one image; do not guess what you cannot see.")
+
+
+LOCAL_REFUSAL = ("I can't describe the screen in local mode: that would send the screenshots to a cloud vision model, and nothing "
+                 "leaves this Mac in local mode. Nothing was captured or sent. screenshot_only still works if the user just wants to see their screens.")
+
+
+def local_refusal():
+    """The sentence to return instead of any cloud vision call, or None. Checked BEFORE a screenshot is taken or sent."""
+    return LOCAL_REFUSAL if boop_config.local_mode() else None
 
 
 def _shots_dir():
@@ -113,6 +121,7 @@ def _sees_nothing_note():
 
 def ask_vision(paths, question, extra=""):
     """Run the Haiku worker over the images. Returns (answer, error)."""
+    if local_refusal(): return None, LOCAL_REFUSAL      # last line of defence: never reaches the cloud worker in local mode
     files = "\n".join(f"- {p}" for p in paths)
     prompt = f"{INSTRUCTIONS}\n{extra}\nImage files:\n{files}\n\nQuestion: {question}"
     dirs = sorted({str(p.parent) for p in paths})
@@ -148,7 +157,6 @@ def ask_vision(paths, question, extra=""):
 
 
 def _answer(paths, question, extra="", note=""):
-    t0 = time.time()
     ans, err = ask_vision(paths, question, extra)
     lines = [f"[screenshot: {p}]" for p in paths]
     if err:
@@ -166,6 +174,7 @@ def register(mcp):
         question; you get text back plus [screenshot: path] lines (keep those lines at the end of your reply so the user sees
         thumbnails). Ask a specific question for a better answer. Takes about 10 to 20 s, so look only when the question needs it.
         PRIVACY: screenshots go to Anthropic's cloud; never read secrets aloud. Needs Screen Recording permission; if missing this says so."""
+        if local_refusal(): return LOCAL_REFUSAL
         question = (question or DEFAULT_Q).strip()[:600]
         out_dir = _shots_dir()
         paths, err = capture_displays(out_dir)
@@ -181,6 +190,7 @@ def register(mcp):
         specific app, e.g. 'what does the error in Terminal say', 'what's on my Xcode window'. app is the app name (fuzzy, e.g.
         'terminal', 'chrome'); use 'front' or '' for whichever app is in front. Returns a text answer plus a [screenshot: path] line
         (keep it at the end of your reply). The image goes to Anthropic's cloud; never read secrets aloud. Needs Screen Recording."""
+        if local_refusal(): return LOCAL_REFUSAL
         want = (app or "").strip().lower()
         wins = _windows()
         cands = [w for w in wins if w.get("layer") == 0 and w.get("owner") not in ("Tandem", "Window Server", "Dock", "Control Center")

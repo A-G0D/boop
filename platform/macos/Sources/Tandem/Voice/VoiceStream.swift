@@ -33,6 +33,7 @@ final class VoiceStream {
     var buffer = Data()
     let lock = NSLock()
     var pendingBuffers = 0
+    var playEpoch = 0                    // bumped by cancel(): buffers stopped there report "played" late and must not count for the next speech
     var outstandingJobs = Set<UInt32>()
     var nextJob: UInt32 = 1
     var ready = false

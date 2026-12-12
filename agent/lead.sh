@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts Tandem's lead agent: headless Claude Code on DeepSeek (default) or Claude Haiku.
-#   TANDEM_LEAD=deepseek|haiku  lead.sh <claude arguments...>
+#   TANDEM_LEAD=deepseek|haiku|local  lead.sh <claude arguments...>
 # The DeepSeek key is read here (env, keychain, ~/.config/boop/config.env), never by the app itself.
 set -uo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)/core/boop_env.sh"
@@ -26,6 +26,14 @@ if [ "$ENGINE" = "deepseek" ]; then
     ANTHROPIC_DEFAULT_HAIKU_MODEL="$MODEL" ANTHROPIC_SMALL_FAST_MODEL="$MODEL" CLAUDE_CODE_SUBAGENT_MODEL="$MODEL" \
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 API_TIMEOUT_MS=300000 UG_OFF=1 \
     claude "$@" --model "$MODEL"
-else
+elif [ "$ENGINE" = "local" ]; then
+  # local: same CLI against a server on this Mac (BOOP_LOCAL_URL / BOOP_LOCAL_MODEL). TANDEM_BASE_URL is ignored; no fallback.
+  boop_load_local || exit 1
+  boop_local_exec claude "$@" --model "$BOOP_LOCAL_MODEL"
+  exit 1
+elif [ "$ENGINE" = "haiku" ]; then
   exec env UG_OFF=1 claude "$@" --model haiku
+else
+  echo "Unknown TANDEM_LEAD '$ENGINE' (use deepseek, haiku or local)." >&2
+  exit 2
 fi

@@ -21,7 +21,18 @@ if [ -n "${DELEGATE_MCP:-}" ] && [ -f "$DELEGATE_MCP" ]; then
 fi
 cd "$DIR" 2>/dev/null || cd "$HOME"
 
+boop_local_mode && ENGINE=local   # local mode wins over the engine the caller asked for
 case "$ENGINE" in
+  local)
+    # validated here (stderr of the worker is discarded below); a bad URL/model is reported, never routed to the cloud
+    boop_load_local || { echo "The local engine is not set up: check BOOP_LOCAL_URL and BOOP_LOCAL_MODEL."; exit 1; }
+    # DELEGATE_THINKING=<tokens>: unset/0 = 0 (no thinking field is sent to the local server), >0 = budget.
+    if [ "${DELEGATE_THINKING:-0}" -gt 0 ] 2>/dev/null; then export MAX_THINKING_TOKENS="$DELEGATE_THINKING"; else export MAX_THINKING_TOKENS=0; fi
+    OUT=$(LG_WORKER=1 boop_local_exec claude -p "$TASK" --model "$BOOP_LOCAL_MODEL" --output-format json --setting-sources project \
+        --permission-mode default --allowedTools "$TOOLS" \
+        --disallowedTools "WebFetch,WebSearch,Agent,Task,Workflow" \
+        --append-system-prompt "$SYS" ${EXTRA[@]+"${EXTRA[@]}"} --no-session-persistence </dev/null 2>/dev/null)
+    ;;
   deepseek)
     boop_load_deepseek_key
     : "${DEEPSEEK_API_KEY:?DEEPSEEK_API_KEY not set}"

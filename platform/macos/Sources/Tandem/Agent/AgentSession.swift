@@ -139,12 +139,12 @@ final class AgentSession {
     func commonArgs(system: String, resume: String?) -> [String] {
         var args = ["--output-format", "stream-json", "--verbose", "--include-partial-messages",
                     "--setting-sources", "project", "--permission-mode", "default",
-                    "--allowedTools", allowedTools,
-                    "--disallowedTools", PromptLean.enabled ? PromptLean.disallowedTools : "Agent,Task,Workflow",
+                    "--allowedTools", LeadEngine.withoutCloudTools(allowedTools),
+                    "--disallowedTools", (PromptLean.enabled ? PromptLean.disallowedTools : "Agent,Task,Workflow") + (LeadEngine.isLocal ? ",WebSearch,WebFetch" : ""),
                     // startup diet (measured with a lead-turn bench, archived): no skills, no Chrome integration, a short built-in tool
                     // list (less schema to prefill) and per-machine prompt sections moved out of the cached system prompt
                     "--disable-slash-commands", "--no-chrome", "--exclude-dynamic-system-prompt-sections",
-                    "--tools", PromptLean.enabled ? PromptLean.builtinTools : "Read,Glob,Grep,WebSearch,WebFetch,Bash",
+                    "--tools", LeadEngine.withoutCloudTools(PromptLean.enabled ? PromptLean.builtinTools : "Read,Glob,Grep,WebSearch,WebFetch,Bash"),
                     "--add-dir", NSHomeDirectory(),
                     PromptLean.enabled && PromptLean.replaceBasePrompt ? "--system-prompt" : "--append-system-prompt", system]
         if FileManager.default.fileExists(atPath: Self.mcpConfig) { args += ["--mcp-config", Self.mcpConfig, "--strict-mcp-config"] }
@@ -167,7 +167,23 @@ final class AgentSession {
         return env
     }
 
-    var engineName: String { UserDefaults.standard.string(forKey: "leadEngine") ?? "deepseek" }
+    var engineName: String { LeadEngine.current }
+
+    /// Thinking tokens for a turn. Local: always the fast tier (a tier change respawns the process, which re-reads the whole prompt).
+    func thinkingBudget(for text: String, deep: Bool) -> Int {
+        if LeadEngine.isLocal { return ThinkingTier.fast }
+        return deep ? ThinkingTier.deep : ThinkingTier.start(for: text)
+    }
+    /// A local model may need minutes for its first prompt.
+    var turnLimit: TimeInterval { LeadEngine.isLocal ? max(turnTimeout, 600) : turnTimeout }
+
+    /// Runs a turn's callbacks only while that turn is the current one. The lock is held meanwhile, and cancel() needs the same
+    /// lock to end the turn, so once cancel() has returned no callback of the old turn is running or can still start.
+    func emit(_ t: Turn, _ body: () -> Void) {
+        lock.lock(); defer { lock.unlock() }
+        guard t.gen == generation, !t.cancelled else { return }
+        body()
+    }
 
     // MARK: public API
 

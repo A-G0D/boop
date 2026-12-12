@@ -6,32 +6,24 @@ extension AppController {
     // MARK: the user spoke over Tandem
 
     func handleBargeIn(_ hit: BargeInHit) {
-        guard voice.isSpeaking || !agentDone else { return }
+        guard mode.get() == .idle else { return }         // a newer listening session already owns the microphone
+        guard voice.isSpeaking || !agentDone || state.phase != .hidden else { wake.endListening(); return }   // closed meanwhile
         EventLog.write(String(format: "barge-in: user spoke over Tandem (voice match %.2f, %d ms after onset) \"%@\"", hit.similarity, hit.msSinceOnset, hit.text))
         let said = Turn.intent(hit.text)
         if said == .stop || said == .hold { handleStopIntent(said, hit.text); return }   // "wait", "stop": no listening, just stop
-        voice.cancel()                                   // stop at once
-        let (heard, unheard) = heardSplit()        // what the user did and did not hear
-        let wasStreaming = !agentDone
-        cancelAgent()
-        specTried = false
-        if !unheard.isEmpty { resumeText = unheard; resumeAt = Date() }
-        fillerWork?.cancel(); quickFillerWork?.cancel(); interject.cancel()
-        agentDone = true
-        // keep what was said in the history, marked as cut off
-        let shown = Self.displayClean(replyText)
-        if !shown.isEmpty { state.chat.add(.assistant, shown, interrupted: unheard.isEmpty && !wasStreaming ? nil : (unheard.isEmpty ? "the rest of the answer" : unheard), trace: turnTrace.trace) }
-        replyText = ""; spoken.reset()
-        state.replyIsLive = false
-        pendingUnheardNote = BargeIn.unheardNote(heard: heard, unheard: unheard)
-        state.unheardNote = unheard.isEmpty ? nil : unheard
+        bargedIn = false
+        if !holdWork() {                                 // only an acknowledgement was playing: the work goes on underneath
+            let before = (phase: state.phase, reply: state.reply, query: state.query, activity: state.activity)
+            bargedIn = interruptAnswer().active          // the answer itself: stop at once
+            followUpSnapshot = bargedIn ? nil : before   // it had just ended by itself: this is an ordinary follow-up
+        }
+        specTried = false; earlyJudge = nil; userSaidAt = nil
         // the interruption is now a normal message being listened to
         judgeGeneration += 1
         dismissWork?.cancel()
-        bargedIn = true
         listeningAfterWake = false
-        followUpSnapshot = nil
         finishing = false
+        lastTextAt = nil
         wakeStartedAt = Date()
         state.query = ""; state.reply = ""; state.activity = ""; state.transcript = ""
         state.phase = .listening
@@ -48,8 +40,11 @@ extension AppController {
 
     /// Stops the voice and the agent at once, says a quiet "Okay", and keeps the pill open listening.
     func handleStopIntent(_ intent: Turn.Intent, _ text: String) {
-        let active = voice.isSpeaking || !agentDone || holdingAgent || bargedIn
-        bargedIn = false
+        let active = voice.isSpeaking || !agentDone || holdingAgent || bargedIn || !followUps.items.isEmpty
+        let dropped = followUps.items.count
+        followUps.clear()                // stop means everything, also what was waiting
+        followUpSnapshot = nil
+        bargedIn = false; summoned = false; state.typingReady = false; state.notice = nil
         EventLog.write("intent: \(intent == .hold ? "hold on" : "stop") (\"\(text.prefix(40))\"), \(active ? "interrupting an answer" : "nothing was running")")
         tl("stop intent \"\(text.prefix(30))\"")
         judgeGeneration += 1
@@ -66,23 +61,11 @@ extension AppController {
             } else { dismiss() }
             return
         }
-        voice.cancel()
-        let (heard, unheard) = heardSplit()
-        let wasStreaming = !agentDone
-        cancelAgent()
-        fillerWork?.cancel(); quickFillerWork?.cancel(); interject.cancel()
-        agentDone = true
-        let shown = Self.displayClean(replyText)
-        if !shown.isEmpty { state.chat.add(.assistant, shown, interrupted: unheard.isEmpty && !wasStreaming ? nil : (unheard.isEmpty ? "the rest of the answer" : unheard), trace: turnTrace.trace) }
-        if !unheard.isEmpty { resumeText = unheard; resumeAt = Date() }
-        _ = heard
-        replyText = ""; spoken.reset()
-        state.replyIsLive = false
-        state.unheardNote = unheard.isEmpty ? nil : unheard
+        interruptAnswer()
         pendingUnheardNote = ""
         dismissWork?.cancel()
         state.transcript = ""; state.query = ""; state.activity = ""
-        state.reply = "Okay."
+        state.reply = dropped == 0 ? "Okay." : "Okay. I dropped the \(dropped) waiting too."
         state.phase = .replying
         overlay.phaseChanged()
         if speakReplies, voice.ready { voice.speak("Okay.") }
@@ -113,8 +96,9 @@ extension AppController {
         state.phase = .replying
         overlay.phaseChanged()
         state.chat.add(.assistant, Self.displayClean(t))
+        replySaved = true                // cut off again, it can be resumed again
         if speakReplies, voice.ready { voice.speak(SpeechChunker.speakable(t)) }
         finishing = false
-        if !(speakReplies && voice.ready) { openFollowUpWindow(hold: 20) }
+        if !(speakReplies && voice.ready) { turnSettled(hold: 20) }
     }
 }

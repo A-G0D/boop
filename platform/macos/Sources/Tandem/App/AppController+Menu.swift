@@ -59,8 +59,8 @@ extension AppController {
         let speedParent = NSMenuItem(title: "Voice speed", action: nil, keyEquivalent: ""); speedParent.submenu = speedMenu
         menu.addItem(speedParent)
         let leadMenu = NSMenu()
-        let currentLead = UserDefaults.standard.string(forKey: "leadEngine") ?? "deepseek"
-        for (title, id) in [("DeepSeek", "deepseek"), ("Claude Haiku", "haiku")] {
+        let currentLead = LeadEngine.current
+        for (title, id) in [("DeepSeek", "deepseek"), ("Claude Haiku", "haiku"), ("Local model (this Mac only)", LeadEngine.local)] {
             let i = item(title, #selector(pickLead(_:)))
             i.representedObject = id
             i.state = id == currentLead ? .on : .off
@@ -111,15 +111,17 @@ extension AppController {
     /// Open the pill by hand: listening for a spoken message, with the box ready for typing.
     func summonPill() {
         EventLog.write("pill opened from the menu bar")
+        if state.phase == .hidden { interruptAnswer() }      // as in handleWake
         beginConversationIfNeeded()
         judgeGeneration += 1
-        cancelAgent(); voice.cancel(); dismissWork?.cancel()
-        specTried = false
+        bargedIn = false; userSaidAt = nil
+        // running work goes on underneath; an answer being spoken stops
+        if !holdWork() { interruptAnswer(); followUpSnapshot = nil }
+        dismissWork?.cancel()
+        specTried = false; earlyJudge = nil
         wake.setFollowUp(false)
         state.query = ""; state.reply = ""; state.activity = ""; state.transcript = ""
-        followUpSnapshot = nil
         finishing = false
-        agentDone = true
         listeningAfterWake = false
         summoned = true
         wakeStartedAt = Date()
@@ -170,10 +172,19 @@ extension AppController {
     }
     @objc func pickLead(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String else { return }
+        guard !LeadEngine.forcedLocal else { setStatus("Started with TANDEM_LEAD=local: answers stay on this Mac"); return }
+        // nothing of the old model keeps running: its turn, its warm process, and what was waiting for it
+        if !agentDone || holdingAgent { followUps.clear(); interruptAnswer(); dismiss() }
         UserDefaults.standard.set(id, forKey: "leadEngine")
+        LeadEngine.applyEnvironment()
         for i in leadItems { i.state = (i.representedObject as? String) == id ? .on : .off }
+        legacyAgent.shutdown()
         legacyAgent.resetSession()
-        if VoiceRouter.enabled { agentPool.shutdownAll() }       // every chat's warm process was started for the old model
+        if VoiceRouter.enabled {
+            agentPool.shutdownAll()                              // every chat's warm process was started for the old model
+            routerHelper.stop(); routerHelper.start()            // it inherited the old choice
+        }
+        if LeadEngine.isLocal { prefire.cancel(); prefire.stop() } else { prefire.start() }
         state.chat.setSession(nil)
     }
     @objc func demo() { runDemo() }

@@ -15,7 +15,7 @@ extension AppController {
             scheduleDismiss(after: max(5, followUpDeadline.timeIntervalSinceNow))
             return (true, cmd == "pill.extend" ? "Pill stays open \(Int(s)) more seconds." : "Listening \(Int(s)) more seconds.")
         case "pill.close":
-            dismiss(); return (true, "Pill closed.")
+            dismiss(keepQueue: true); return (true, "Pill closed.")
         case "pill.show":
             let text = (args["text"] as? String) ?? ""
             guard !text.isEmpty else { return (false, "No text to show.") }
@@ -84,7 +84,8 @@ extension AppController {
             // do not close the pill while the user is in the middle of typing
             if self.state.inputActive || self.state.expand > 0.5 || self.state.showChats || ScreenshotPreview.shared.isOpen { self.scheduleDismiss(after: 5); return }
             if self.voice.isSpeaking || !self.agentDone { self.scheduleDismiss(after: 1); return }   // stays open while it is talking
-            self.dismiss()
+            if self.startNextFollowUp(evenIfAsked: true) { return }       // the question went unanswered: on with what is waiting
+            self.dismiss(keepQueue: self.turnLive)      // pill.show in mid-turn: the turn, and what waits for it, goes on
         }
         dismissWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
@@ -115,11 +116,15 @@ extension AppController {
             scheduleDismiss(after: 2.5)
         } else {
             EventLog.write("heard almost nothing (\(stats.speechChunks) speech chunks): closing quietly")
-            dismiss()
+            closeOrContinue()
         }
     }
 
-    func dismiss() {
+    /// `keepQueue`: the agent closed the pill in the middle of a turn; what the user asked for next still stands.
+    func dismiss(keepQueue: Bool = false) {
+        if !keepQueue { followUps.clear() }
+        followUpSnapshot = nil; state.notice = nil
+        wake.endListening()             // a session left open would keep the microphone from hearing the next wake phrase
         discardSpec("pill closed")
         releaseHold()
         prefire.cancel()
@@ -159,6 +164,7 @@ extension AppController {
             beginConversationIfNeeded()
             state.chat.add(.assistant, line + (summary.isEmpty ? "" : " " + summary))
             agentDone = true
+            replyText = line; replySaved = true
             state.query = ""; state.reply = line + (summary.isEmpty ? "" : "\n" + String(summary.prefix(240)))
             state.phase = .replying
             overlay.phaseChanged()

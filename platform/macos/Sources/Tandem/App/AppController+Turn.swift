@@ -49,12 +49,17 @@ extension AppController {
     /// Stop the agent and forget any buffered or speculative output.
     func cancelAgent() {
         agent.cancel()
-        agentToken.set(agentToken.get() + 1)
+        agentToken.set(agentToken.get() + 1)       // after cancel(): see AgentSession.emit, nothing of the old turn can read the new token
+        turnLive = false; turnSeq += 1
         spec = nil; holdingAgent = false; held = []
     }
 
-    func askAgent(_ prompt: String) {
+    /// `keepHold`: the user is already talking again, so this turn's output starts out held.
+    func askAgent(_ prompt: String, keepHold: Bool = false) {
+        let hold = keepHold && holdingAgent
         cancelAgent()
+        turnLive = true
+        if hold { holdingAgent = true }
         var prompt = prompt
         if let ctx = MemoryHook.takeRoll(state.chat.current) { agent.sessionID = nil; state.chat.setSession(nil); prompt = ctx + "\n\n" + prompt }   // TANDEM_MEMORY=1: rolled-up chat
         agent.ask(prompt)
@@ -84,6 +89,7 @@ extension AppController {
         guard mode.get() == .listening, !finishing else { return }
         tl("pause heard: \(a.kind.rawValue) (\(a.reason)) \"\(raw.prefix(60))\"")
         guard speculationEnabled, spec == nil, !specTried, a.kind == .complete else { return }
+        guard !holdingAgent, agentDone else { return }     // a turn is being worked on underneath: speculating would kill it
         let text = Self.stripWakePhrase(raw, trusted: listeningAfterWake || PhraseMatcher.containsPhrase(raw))
         guard Turn.words(text).count >= 3, Turn.intent(text) == .none, !Turn.looksLikeConfirmation(text) else { return }
         if VoiceRouter.enabled, NavParser.looksLikeCommand(text, chats: routeChats()) || brain.expectsAnswer() { return }   // routed first, never speculated on
@@ -140,21 +146,23 @@ extension AppController {
             return
         }
         NotificationCenter.default.post(name: .tandemSetupWake, object: nil)   // the setup flow's final test listens
+        if state.phase == .hidden { interruptAnswer() }      // closed over running work: file it in its own chat before a new one starts
         beginConversationIfNeeded()
         judgeGeneration += 1
         listeningAfterWake = !d.followUp
-        followUpSnapshot = d.followUp ? (state.phase, state.reply, state.query) : nil
         specTried = false
+        userSaidAt = nil
         earlyJudge = nil
         firstTokenLogged = false; firstSpeakLogged = false
-        if d.followUp, !agentDone {
-            // the user spoke while the answer was still being worked out: keep working, but hold the output until it is
-            // clear whether this is a new message (then the old answer is dropped) or just a remark
-            holdingAgent = true; held = []
-        } else {
-            // a new wake phrase interrupts whatever the agent was doing or saying
-            cancelAgent()
-            voice.cancel()
+        bargedIn = false
+        // the user spoke while the answer was still being worked out (with or without the wake phrase): keep working, but hold the
+        // output until it is clear whether this is one more request, a correction, "stop", or just a remark (takeFollowUp)
+        if !holdWork() {
+            // an answer being spoken is interrupted
+            let before = (phase: state.phase, reply: state.reply, query: state.query, activity: state.activity)
+            let active = interruptAnswer().active
+            bargedIn = active && !d.followUp
+            followUpSnapshot = d.followUp && !active ? before : nil
         }
         dismissWork?.cancel()
         state.query = ""; state.reply = ""; state.activity = ""
@@ -239,7 +247,7 @@ extension AppController {
         if holdingAgent || !agentDone, followUpSnapshot != nil { ignoreFollowUp(); return }   // an answer is still on its way: leave it alone
         finishing = true
         wake.endListening()
-        dismiss()
+        closeOrContinue()
     }
 
     static func looksLikeJunk(_ text: String) -> Bool {
@@ -254,16 +262,13 @@ extension AppController {
         finishing = false
         wake.endListening()
         mode.set(.idle)                  // the microphone goes back to watching for the next reply
-        if let snap = followUpSnapshot {
-            state.reply = snap.reply; state.query = snap.query; state.transcript = ""
-            state.phase = snap.phase
-            overlay.phaseChanged()
-        }
-        followUpSnapshot = nil
+        summoned = false; state.typingReady = false
+        restoreWork()
         releaseHold()
         // the user's own voice just spoke: the conversation is still alive, but a few remarks that are not messages in a row end it
         quietIgnores += 1
-        if agentDone, quietIgnores <= 3 { openFollowUpWindow(hold: 12) }
+        if agentDone, voice.isSpeaking { return }             // the held answer is being spoken: its end opens the window
+        if agentDone, quietIgnores <= 3 { turnSettled(hold: 12) }
         else { wake.setFollowUp(!voice.isSpeaking); scheduleDismiss(after: max(3, followUpDeadline.timeIntervalSinceNow)) }
     }
 
@@ -288,6 +293,8 @@ extension AppController {
         mode.set(.idle)   // wake stays live so a new "hey tandem" can interrupt the agent
         let spoken = text.isEmpty ? state.transcript : text
         guard !spoken.isEmpty else { giveUp(); return }
+        // a turn is still being worked on: this waits its turn, corrects it, or stops it
+        if holdingAgent, spec == nil, takeFollowUp(spoken) { return }
         if VoiceRouter.enabled, routeBypass != spoken { routeThenFinish(spoken); return }
         routeBypass = nil
         state.transcript = ""
@@ -355,19 +362,21 @@ extension AppController {
 
     /// Ask the agent now: with the spoken draft sentence (played first) if one fits, the draft idea, and the planned acknowledgement.
     func askFresh(_ spoken: String, note: String, wasBarged: Bool) {
+        let seq = turnSeq
         Task { [weak self] in
             guard let self else { return }
             // a prefire written while the user was still talking, if one still fits what they finally said
-            let choice = (self.speakReplies && self.voice.ready) ? await self.prefire.resolve(finalText: spoken) : nil
+            var choice = (self.speakReplies && self.voice.ready) ? await self.prefire.resolve(finalText: spoken) : nil
             let snap = self.prefire.peek(finalText: spoken)          // the draft idea (and its acknowledgement), used in every case
-            guard self.state.phase == .thinking, self.state.query == spoken else { return }   // superseded meanwhile
+            guard self.turnSeq == seq else { return }                // superseded or stopped meanwhile
+            if self.holdingAgent { choice = nil }                    // the user is already talking again: ask, but say nothing
             if let choice { self.speakDraftSentence(choice) }
             let plan = (choice == nil && !wasBarged) ? self.interject.plan(for: spoken, draft: snap.draft, ack: snap.ack) : nil
             let prompt = PromptLibrary.turnMessage(finalText: spoken, draft: snap.draft, draftWords: snap.draftWords,
                                                    spoken: choice?.text, interjection: plan?.text)
             if prompt != spoken { self.tl("agent message: " + prompt.replacingOccurrences(of: "\n", with: " | ")) }
             self.tl("agent asked")
-            self.askAgent(note.isEmpty ? prompt : prompt + "\n\n" + note)
+            self.askAgent(note.isEmpty ? prompt : prompt + "\n\n" + note, keepHold: true)
             if choice == nil, !wasBarged { self.scheduleFiller() }  // a live acknowledgement if the answer is slow to start
         }
     }
@@ -389,8 +398,12 @@ extension AppController {
     // MARK: the agent's answer, spoken as it streams in
 
     /// The toolkit checks this to know the user really said yes after it asked.
+    /// `time` is when it was SAID: a follow-up that waited in the queue is older than a question asked meanwhile, and the gates
+    /// (tandem_tools.need_confirmation, safety.Gate) only accept a yes that is newer than their question.
     func recordUserMessage(_ text: String) {
-        var obj: [String: Any] = ["text": text, "time": Date().timeIntervalSince1970]
+        let saidAt = userSaidAt ?? Date()
+        userSaidAt = nil
+        var obj: [String: Any] = ["text": text, "time": saidAt.timeIntervalSince1970]
         if PersonalAgent.enabled { obj["seq"] = PersonalAgent.nextUserSeq() }   // lets the confirm gate see that no other turn came between ask and yes
         if let data = try? JSONSerialization.data(withJSONObject: obj) {
             try? data.write(to: Paths.support.appendingPathComponent("last_user.json"), options: .atomic)

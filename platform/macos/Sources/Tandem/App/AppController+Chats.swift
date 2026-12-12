@@ -17,11 +17,12 @@ extension AppController {
         let chats = routeChats()
         let cur: UUID? = state.chat.current.messages.isEmpty ? nil : state.chat.current.id
         let recent = Array(state.chat.current.messages.suffix(3))
-        let t0 = Date()
+        let t0 = Date(), seq = turnSeq, gen = judgeGeneration
         Task { [weak self] in
             guard let self else { return }
             let nav = NavParser.looksLikeCommand(spoken, chats: chats)
             let probs: RouteProbs? = (nav || chats.isEmpty) ? nil : await self.routerHelper.route(spoken, recent: recent, chats: chats, current: cur)
+            guard self.turnSeq == seq, self.judgeGeneration == gen else { self.tl("router answer dropped: something newer happened"); return }
             if self.routerHelper.ready { self.brain.thr = self.routerHelper.thresholds }
             let out = self.brain.plan(spoken, chats: chats, current: cur, probs: probs)
             self.tl("router: \(out) in \(Int(Date().timeIntervalSince(t0) * 1000)) ms (\(probs == nil ? "lexical" : "model"))")
@@ -68,7 +69,7 @@ extension AppController {
         judgeGeneration += 1
         wake.endListening()
         mode.set(.idle)
-        agentDone = true
+        agentDone = true; replySaved = false
         dismissWork?.cancel()
         state.transcript = ""; state.query = ""; state.activity = ""
         state.unheardNote = nil
@@ -79,7 +80,7 @@ extension AppController {
         overlay.phaseChanged()
         if speakReplies, voice.ready { voice.speak(SpeechChunker.speakable(line)) }
         finishing = false
-        if !(speakReplies && voice.ready) { openFollowUpWindow(hold: 20) }
+        if !(speakReplies && voice.ready) { turnSettled(hold: 20) }
     }
 
     /// After an assistant reply: confirmation bookkeeping and the periodic summary upgrade for the active chat.
@@ -113,6 +114,7 @@ extension AppController {
     /// Switch what the pill shows to the current chat. `fromAgent`: the agent itself asked, so its running turn must not be cut off.
     func chatSwitched(fromAgent: Bool) {
         if !fromAgent {
+            followUps.clear(); followUpSnapshot = nil      // they were meant for the conversation the user just left
             cancelAgent(); voice.cancel(); dismissWork?.cancel()
             fillerWork?.cancel(); quickFillerWork?.cancel(); interject.cancel()
             agentDone = true; replyText = ""; spoken.reset()
@@ -132,7 +134,9 @@ extension AppController {
 
     @discardableResult
     func openChat(_ id: UUID, fromAgent: Bool = false) -> Bool {
+        let leaving = agent                          // with the router on every chat has its own: cancel the one being left, not the new one
         guard state.chat.open(id) else { return false }
+        if !fromAgent { leaving.cancel() }
         if VoiceRouter.enabled, !fromAgent { brain.userClicked(id) }      // a click overrides the route for the next turn
         EventLog.write("chat opened: \(state.chat.current.title)")
         chatSwitched(fromAgent: fromAgent)
@@ -140,6 +144,7 @@ extension AppController {
     }
 
     func startNewChat(fromAgent: Bool = false) {
+        if !fromAgent { agent.cancel() }
         state.chat.newChat()
         if VoiceRouter.enabled, !fromAgent { brain.userClicked(state.chat.current.id) }
         EventLog.write("new chat")
@@ -167,12 +172,16 @@ extension AppController {
         spoken.streaming = voice.isStreamingEngine     // text-streaming voice: deltas go straight to voice.feed
         fillerSpoken = false
         agentDone = false
+        turnLive = true; turnSeq += 1; turnStartedAt = Date()
+        replySaved = false; ackPlaying = false; followUpSnapshot = nil
+        state.notice = nil
         voice.cancel()
         // A filler is only for answers that are going to take a while. A tool call is the sign of that (see
         // agentActivity); this is the backstop for a model that is simply slow to start.
         fillerWork?.cancel()
         let w = DispatchWorkItem { [weak self] in
-            guard let self, self.replyText.isEmpty, !self.agentDone, self.speakReplies, self.voice.ready else { return }
+            guard let self, self.replyText.isEmpty, !self.agentDone, self.speakReplies, self.voice.ready,
+                  self.mode.get() != .listening, !self.holdingAgent else { return }      // never over the user
             EventLog.write("filler: still")
             self.voice.phrase("still")
         }
@@ -197,7 +206,7 @@ extension AppController {
             return
         }
         let w = DispatchWorkItem { [weak self] in
-            guard let self, self.replyText.isEmpty, !self.agentDone else { return }
+            guard let self, self.replyText.isEmpty, !self.agentDone, !self.holdingAgent else { return }
             if Double.random(in: 0...1) < 0.85 { self.sayFiller() }
         }
         quickFillerWork = w
@@ -238,9 +247,10 @@ extension AppController {
         if state.phase != .replying {
             state.phase = .replying
             overlay.phaseChanged()
-            wake.setFollowUp(false)
+            wake.setFollowUp(!(speakReplies && voice.ready))     // a silent answer cannot be mistaken for the user: keep listening
             dismissWork?.cancel()
         }
+        if !r.speak.isEmpty { ackPlaying = false }               // from here on the voice is the answer
         if !r.speak.isEmpty, !firstSpeakLogged { firstSpeakLogged = true; tl("first speech piece handed to the voice") }
         if speakReplies, voice.ready { for piece in r.speak { if spoken.streaming { voice.feed(piece) } else { voice.speak(piece) } } }
         channelSide(r)
@@ -264,9 +274,8 @@ extension AppController {
     }
 
     func agentFinished(_ text: String, failed: Bool = false) {
-        agentDone = true
+        agentDone = true; turnLive = false; ackPlaying = false
         fillerWork?.cancel(); quickFillerWork?.cancel(); interject.cancel()
-        defer { state.replyIsLive = false }
         let clean = SpeechChunker.speakable(text)
         EventLog.write("reply: \(clean)")
         if replyText.isEmpty {                 // no streamed text arrived: show and speak the final answer
@@ -288,11 +297,12 @@ extension AppController {
             channelSide(rest)
         }
         state.chat.add(.assistant, Self.displayClean(replyText), trace: turnTrace.trace)
+        replySaved = true
         routeAfterReply(replyText)
         prefire.noteReply(Self.displayClean(replyText))
         state.replyIsLive = false
         agentFailed = failed
-        if !voice.isSpeaking { openFollowUpWindow(hold: failed ? 6 : 20) }
+        if !voice.isSpeaking { turnSettled(hold: failed ? 6 : 20) }        // last: this may start the next turn
     }
 
     /// The conversation stays open for 5 seconds (and as long as Tandem is talking).
@@ -311,19 +321,28 @@ extension AppController {
             dismissWork?.cancel()
         } else {
             lastSpokeAt = Date()
-            if agentDone, state.phase == .replying { openFollowUpWindow(hold: agentFailed ? 6 : 20) }
-            else if !agentDone, state.phase == .thinking, mode.get() == .idle { wake.setFollowUp(true) }   // a filler ended: "wait" can be said again
+            guard !voice.isSpeaking else { return }        // speech started again before this event arrived: its own end will follow
+            ackPlaying = false
+            if agentDone, state.phase == .replying { turnSettled(hold: agentFailed ? 6 : 20) }
+            // a filler or the first words ended and the agent is still working: "wait" or a follow-up can be said again
+            else if !agentDone, state.phase == .thinking || state.phase == .replying, mode.get() == .idle { wake.setFollowUp(true) }
         }
     }
 
     /// A message typed into the box under the reply.
     func submitTyped(_ raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { if raw.isEmpty { dismiss() }; return }
+        guard !text.isEmpty else { if raw.isEmpty, agentDone { dismiss() }; return }      // Enter on an empty box never ends running work
         EventLog.write("typed: \(text)")
         wake.endListening(); mode.set(.idle)       // typing replaces the listening window
-        cancelAgent()
-        voice.cancel()
+        judgeGeneration += 1; userSaidAt = nil
+        if holdingAgent || workIsSilent, spec == nil {
+            state.typed = ""
+            if takeFollowUp(text) { return }
+        }
+        interruptAnswer()
+        let note = pendingUnheardNote
+        pendingUnheardNote = ""; bargedIn = false
         dismissWork?.cancel()
         wake.setFollowUp(false)
         recordUserMessage(text)
@@ -336,7 +355,8 @@ extension AppController {
         state.phase = .thinking
         overlay.phaseChanged()
         let plan = interject.plan(for: text, draft: nil, ack: nil)
-        askAgent(PromptLibrary.turnMessage(finalText: text, draft: nil, draftWords: 0, spoken: nil, interjection: plan?.text))
+        let msg = PromptLibrary.turnMessage(finalText: text, draft: nil, draftWords: 0, spoken: nil, interjection: plan?.text)
+        askAgent(note.isEmpty ? msg : msg + "\n\n" + note)
         scheduleFiller()
     }
 }

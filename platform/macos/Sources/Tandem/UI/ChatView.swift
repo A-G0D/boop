@@ -55,6 +55,7 @@ struct ChatView: View {
             HStack(spacing: 10) {
                 Mascot(state: state).frame(width: 38, height: 38).offset(y: -2)
                 StatusLineView(status: state.liveStatus)
+                StopWorkButton(state: state)
                 Button(state.sidebarOpen ? "Hide chats" : "Chats") {
                     withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { state.sidebarOpen.toggle() }
                 }
@@ -121,6 +122,8 @@ struct ChatView: View {
                 .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             }
 
+            QueuedFollowUpsView(state: state, inset: 18)
+                .animation(.spring(response: 0.5, dampingFraction: 0.8), value: state.queued)
             field.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 16)
         }
     }

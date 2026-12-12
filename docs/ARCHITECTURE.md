@@ -32,7 +32,7 @@ core/                 portable by construction
 config/               models.toml (pinned download manifest), model_catalog.json (first-run chooser), helper prompts, projects.example.json
 voice/                text-to-speech servers (Kokoro/Qwen3 batch, Kyutai streaming), prosody. Python, run as child processes.
 agent/                the lead-agent harness and everything it calls
-  lead.sh delegate.sh task_worker.sh   headless Claude Code on DeepSeek/Haiku: lead, read-only worker, background coding worker
+  lead.sh delegate.sh task_worker.sh   headless Claude Code on DeepSeek/Haiku/a local server: lead, read-only worker, background coding worker
   judge.py            "is this speech for me?" classifier call
   prefire_server.py   drafts an opening while you are still speaking
   memory_store.py     cross-chat user memory: entities, facts, supersession, provenance (flag TANDEM_MEMORY=1)
@@ -58,7 +58,7 @@ vendor/               git-ignored: speech-swift, cloned and patched by setup.sh
 
 | Layer | Contents | May use |
 |---|---|---|
-| **Core** | Pure logic, `import Foundation` only: `TurnTaking` (is this a finished thought, what does a short utterance mean), `PhraseMatcher`, `VoiceTags` + `SpokenStream` + `SpeechChunker` (what is shown vs spoken, in pieces), `ReplyScrubber` (deterministic AI-tell removal), `RichMarkdown`, `BargeIn` (decision rule), `MascotCue`, `CueTimer` | nothing |
+| **Core** | Pure logic, `import Foundation` only: `TurnTaking` (is this a finished thought, what does a short utterance mean), `PhraseMatcher`, `VoiceTags` + `SpokenStream` + `SpeechChunker` (what is shown vs spoken, in pieces), `ReplyScrubber` (deterministic AI-tell removal), `RichMarkdown`, `BargeIn` (decision rule), `FollowUpQueue` (what speech during running work means, and the waiting line), `MascotCue`, `CueTimer` | nothing |
 | **Platform** | `Paths`/`Repo`, `MicCapture`, `ScreenGrab`, `ScreenOCR`, `AppWatch`, `LoginItem`, `WavFile` | Core |
 | **Wake** | `WakeEngine` (VAD + acoustic match + voiceprint gate), `WakeProcessor`, `WakeBank`, `WakeScoring`, `WakeStore`, `AcousticMatcher`, `EnrollmentTuner`, `Profile` | Core, Platform |
 | **Voice** | `VoiceStream` (client of the TTS servers, playback, jitter buffer, heard/unheard split), `Transcriber` (Qwen3-ASR) | Core, Platform |
@@ -73,6 +73,8 @@ The turn pipeline, end to end: `MicCapture` (echo-cancelled, 16 kHz) feeds `Wake
 partial text; `TurnTaking` decides when the thought is finished while `Prefire` drafts an opening; `Directedness` rejects speech that
 is not for the assistant; `ChatRouter` (if enabled) picks the chat; `AgentSession` streams the reply; `VoiceTags`/`SpokenStream`/
 `SpeechChunker` split it into display and speech; `VoiceStream` plays it and reports what was heard; `BargeIn` stops it when you speak.
+Speech while the agent works silently does not stop it: the output is held until the words are understood, then they are queued, replace
+the work, or stop it (`AppController+FollowUp`).
 `AppController` is the only file that knows this order.
 
 ## Large files

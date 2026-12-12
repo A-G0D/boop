@@ -24,6 +24,7 @@ struct IslandView: View {
         self.state = state; self.chat = chat; self.field = field
         _morph = State(initialValue: state.islandActive ? 1 : 0)
         _startSize = State(initialValue: state.pillSize)
+        _stripAnim = State(initialValue: state.showChats ? 0 : QueuedFollowUpsView.height(count: state.queued.count))
     }
 
     private var show: Bool { state.islandActive }
@@ -36,7 +37,10 @@ struct IslandView: View {
         return min(Self.cap, wantedBody)
     }
     private var chrome: CGFloat { Self.topPad + Self.rowH + Self.fieldArea }
-    private var targetHeight: CGFloat { chrome + targetBody }
+    /// Queued follow-up strip between the messages and the field; not shown (nor counted) while the chat list is up.
+    private var targetStrip: CGFloat { state.showChats ? 0 : QueuedFollowUpsView.height(count: state.queued.count) }
+    private var targetHeight: CGFloat { chrome + targetBody + targetStrip }
+    @State private var stripAnim: CGFloat
 
     private var iconMode: VoiceIconMode {
         if state.speaking { return .speaking }
@@ -53,7 +57,7 @@ struct IslandView: View {
         let m = morph
         let pop = state.pop
         let W = Self.width
-        let H = chrome + bodyAnim
+        let H = chrome + bodyAnim + stripAnim
         let pw = max(180, startSize.width), ph = max(60, startSize.height)
         let w = lerp(pw, W, m), h = lerp(ph, H, m)
         let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
@@ -86,10 +90,14 @@ struct IslandView: View {
         .onChange(of: targetBody) { _, v in
             withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { bodyAnim = v }
         }
+        .onChange(of: targetStrip) { _, v in
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { stripAnim = v }
+        }
         .onChange(of: state.pillSize) { _, v in if !show { startSize = v } }
         .onChange(of: targetHeight) { _, v in state.islandSize = CGSize(width: W, height: v) }
         .onAppear {
             bodyAnim = targetBody
+            stripAnim = targetStrip
             state.islandSize = CGSize(width: W, height: targetHeight)
         }
     }
@@ -112,6 +120,7 @@ struct IslandView: View {
             HStack(spacing: 10) {
                 Mascot(state: state).frame(width: 44, height: 44).offset(y: -3)
                 StatusLineView(status: state.liveStatus)
+                StopWorkButton(state: state)
                 Button(state.showChats ? "Back" : "Chats") {
                     withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { state.showChats.toggle() }
                 }
@@ -125,6 +134,10 @@ struct IslandView: View {
             .frame(height: Self.rowH)
             .padding(.top, Self.topPad)
             if state.showChats { ChatListView(state: state, chat: chat).frame(height: bodyAnim) } else { messages }
+            if !state.showChats && (stripAnim > 0 || targetStrip > 0) {
+                QueuedFollowUpsView(state: state)
+                    .frame(height: stripAnim, alignment: .top).clipped()
+            }
             field.padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 16)
                 .frame(height: Self.fieldArea, alignment: .top)
         }

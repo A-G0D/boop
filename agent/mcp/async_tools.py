@@ -161,6 +161,9 @@ def background_research(question: str, engine: str = "deepseek") -> str:
 
 def background_screen_check(question: str = "What is on my screens right now?") -> str:
     """Look at the user's screens in the background and keep talking. Takes the screenshots now and returns at once; the description is announced when ready. Use for 'what's on my screen' when you do not need the answer to continue."""
+    if boop_config.local_mode():      # the screen worker calls the cloud vision model: refuse before any job or screenshot exists
+        import vision_tools
+        return vision_tools.LOCAL_REFUSAL
     jid, err = start_job("screen", question, "haiku", title="Screen check: " + _title(question))
     return err or f"started {jid}: looking at the screens. Continue the conversation; the answer will arrive on its own."
 

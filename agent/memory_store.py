@@ -186,7 +186,7 @@ def expand(fid):
     if not s.lower().startswith("m"):
         try:
             import memory_graph; return memory_graph.expand(int(s))
-        except Exception as e: return "No such memory id."
+        except Exception: return "No such memory id."
     f = c.execute("SELECT f.*, e.name ename, e.kind ekind FROM m_fact f JOIN m_entity e ON e.id=f.entity WHERE f.id=?", (int(s[1:]),)).fetchone()
     if not f: return "No such memory id."
     out = [f"{f['ename']} ({f['ekind']}): {f['text']}  [status {f['status']}, confidence {f['conf']:.2f}, seen {f['hits']}x, first {f['created'][:10]}, last {f['last_seen'][:10]}]"]
@@ -354,6 +354,7 @@ def rules_extract(utterance):
 # ------------------------------------------------------------------ extraction: LLM pass (cheap DeepSeek, every N user turns)
 def _key():
     k = boop_config.deepseek_key()
+    if boop_config.local_mode(): raise RuntimeError("local mode: no cloud model is called")
     if not k: raise RuntimeError("no DeepSeek key: set DEEPSEEK_API_KEY or ~/.config/boop/config.env")
     return k, boop_config.setting("DEEPSEEK_MODEL", "deepseek-flash")
 EXTRACT_PROMPT = """You maintain a private long-term memory about ONE user of a voice assistant. From the new conversation turns, extract durable facts the USER stated or confirmed about:

@@ -69,7 +69,8 @@ enum DirectednessJudge {
 
     /// true = for Tandem, false = not, nil = could not tell (offline, slow, unreadable).
     static func ask(text: String, lastReply: String?, age: Double?) async -> Bool? {
-        await withCheckedContinuation { cont in
+        if LeadEngine.isLocal { return nil }         // the judge is a cloud call: the local rule (Directedness.fallback) decides
+        return await withCheckedContinuation { cont in
             DispatchQueue.global(qos: .userInitiated).async {
                 let p = Process()
                 p.executableURL = URL(fileURLWithPath: python)

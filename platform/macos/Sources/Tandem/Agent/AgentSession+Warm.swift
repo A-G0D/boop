@@ -69,14 +69,14 @@ extension AgentSession {
     }
 
     func runWarm(_ text: String, gen: Int, attempt: Int, deep: Bool = false) {
-        let budget = deep ? ThinkingTier.deep : ThinkingTier.start(for: text)
+        let budget = thinkingBudget(for: text, deep: deep)
         lock.lock()
         guard gen == generation else { lock.unlock(); return }   // superseded while we were retrying
         guard let w = ensureWarmLocked(thinking: budget) else {
             lock.unlock(); noteWarmFailure(); runOneShot(text, gen: gen, retried: false, deep: deep); return
         }
         let turn = Turn(gen: gen, text: text, attempt: attempt, epoch: sessionEpoch)
-        turn.deep = budget > 0
+        turn.deep = deep || budget > 0      // `deep` alone ends the <think-harder/> retry when the engine has no deep tier
         turn.resumed = (w.turnsDone == 0 && w.turns.isEmpty) ? w.resumeArg : nil
         w.turns.append(turn)
         w.lastActivity = Date()
@@ -86,20 +86,19 @@ extension AgentSession {
         let stamped = "[now: \(nowLine)]\n\(text)"
         ok = ok && w.send(["type": "user", "message": ["role": "user", "content": [["type": "text", "text": stamped]]]])
         lock.unlock()
-        onActivity?("Thinking")
+        emit(turn) { onActivity?("Thinking") }
         if !ok { EventLog.write("agent: warm write failed"); if w.process.isRunning { w.process.terminate() } }
 
-        DispatchQueue.global().asyncAfter(deadline: .now() + turnTimeout) { [weak self, weak w, weak turn] in
+        let limit = turnLimit
+        DispatchQueue.global().asyncAfter(deadline: .now() + limit) { [weak self, weak w, weak turn] in
             guard let self, let w, let turn else { return }
-            self.lock.lock()
-            let stuck = w.turns.contains { $0 === turn } && !turn.cancelled
-            if stuck { w.turns.removeAll { $0 === turn }; turn.cancelled = true }
-            self.lock.unlock()
-            if stuck {
-                EventLog.write("agent: turn timed out after \(Int(self.turnTimeout))s")
-                self.retire(w)
-                self.onFailure?("I couldn't reach my agent just now.")
-            }
+            self.lock.lock(); defer { self.lock.unlock() }
+            guard w.turns.contains(where: { $0 === turn }), !turn.cancelled else { return }
+            w.turns.removeAll { $0 === turn }
+            EventLog.write("agent: turn timed out after \(Int(limit))s")
+            self.retire(w)
+            self.emit(turn) { self.onFailure?(LeadEngine.unreachable) }
+            turn.cancelled = true
         }
     }
 
@@ -145,7 +144,7 @@ extension AgentSession {
             }
             return
         }
-        for e in t.parser.feed(obj) { onTrace?(e) }
+        emit(t) { for e in t.parser.feed(obj) { onTrace?(e) } }
         handle(obj, turn: t, warm: w)
         if type == "result" { finishWarm(t, w, obj) }
     }
@@ -169,12 +168,21 @@ extension AgentSession {
             runWarm(t.text, gen: t.gen, attempt: t.attempt + 1, deep: t.deep)
             return
         }
-        if let f = t.finalText, !f.isEmpty, !t.sawError { onReply?(ReplyScrubber.cleanDisplay(f)) }
-        else { onFailure?(t.finalText ?? "I couldn't reach my agent just now.") }
+        emit(t) {
+            if let f = t.finalText, !f.isEmpty, !t.sawError { onReply?(ReplyScrubber.cleanDisplay(f)) }
+            else { onFailure?(failureText(t)) }
+        }
         if recycle {
             EventLog.write("agent: recycling warm process (turns \(w.turnsDone), prompt tokens \(w.promptTokens))")
             retire(w); schedulePrewarm()
         }
+    }
+
+    /// The agent's own error text, or for the local engine a sentence that says what to check (the raw error goes to the log).
+    func failureText(_ t: Turn) -> String {
+        guard LeadEngine.isLocal else { return t.finalText ?? LeadEngine.unreachable }
+        EventLog.write("agent: local engine failed: \((t.finalText ?? "no reply").prefix(200))")
+        return LeadEngine.unreachable
     }
 
     func warmExited(_ w: WarmProc, status: Int32) {
@@ -191,7 +199,7 @@ extension AgentSession {
         }
         guard let t = pending.last else { return }   // idle exit, or only interrupted turns were pending
         EventLog.write("agent: warm process exited (status \(status)) during a turn")
-        if t.sawText { onFailure?("I couldn't reach my agent just now."); return }
+        if t.sawText { emit(t) { onFailure?(LeadEngine.unreachable) }; return }
         if t.attempt == 0 {
             if w.turnsDone == 0, w.resumeArg != nil || stale {   // died on its first turn while resuming: the session is bad
                 sessionID = nil; onSession?(nil)
