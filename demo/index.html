@@ -20,10 +20,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline
 .stars{position:absolute;inset:0 0 55% 0;background-image:radial-gradient(1px 1px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 120px 80px,#cfe0ff,transparent),radial-gradient(1.4px 1.4px at 210px 45px,#fff,transparent),radial-gradient(1px 1px at 160px 140px,#fff,transparent);background-size:263px 191px;opacity:.55}
 .mist{position:absolute;left:-30%;width:160%;height:70px;background:radial-gradient(ellipse at 30% 50%,rgba(255,226,214,.34),transparent 45%),radial-gradient(ellipse at 72% 50%,rgba(214,205,240,.28),transparent 40%);filter:blur(10px);animation:drift 26s ease-in-out infinite alternate}
 @keyframes drift{to{transform:translateX(12%)}}
-.menubar{position:absolute;inset:0 0 auto 0;height:28px;display:flex;align-items:center;gap:18px;padding:0 14px;font-size:12.5px;background:rgba(14,18,32,.34);backdrop-filter:blur(18px);white-space:nowrap;overflow:hidden;z-index:3}
-.menubar b{font-weight:650}.menubar .r{margin-left:auto;display:flex;gap:14px;align-items:center}
-.batt{width:22px;height:11px;border:1px solid var(--fg3);border-radius:3px;padding:1.5px}.batt i{display:block;width:70%;height:100%;background:var(--fg1);border-radius:1px}
-.notch{position:absolute;top:0;left:50%;width:180px;height:28px;margin-left:-90px;background:#000;border-radius:0 0 11px 11px;z-index:6}
 .tag{position:absolute;left:14px;bottom:12px;font-size:11.5px;padding:5px 10px;border-radius:99px;background:rgba(10,12,20,.66);border:1px solid var(--line);z-index:4;color:var(--fg2)}
 #cap{position:absolute;left:50%;bottom:11px;transform:translate(-50%,8px);max-width:min(460px,58%);font-size:13px;padding:7px 14px;border-radius:99px;background:rgba(10,12,20,.74);border:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:.25s;z-index:5}
 #cap.on{opacity:1;transform:translate(-50%,0)}#cap b{color:#c3b9ff;font-weight:600;margin-right:7px}
@@ -75,12 +71,9 @@ form{height:58px;padding:8px 16px 16px}
 
 /* side notes */
 .side{position:absolute;top:50px;width:262px;border-radius:16px;background:rgba(14,17,28,.68);border:1px solid var(--line);backdrop-filter:blur(16px);padding:14px;z-index:2}
-#rules{left:18px}#trail{right:18px}
+#trail{right:18px}
 .side h2{font-size:12px;font-weight:600;margin-bottom:9px;display:flex;justify-content:space-between}
 .side h2 span{color:var(--fg4);font-weight:500}
-.rule{padding:6px 9px;border-radius:10px;margin-top:3px;transition:background .25s,box-shadow .25s}
-.rule b{display:block;font-size:12px;font-weight:600}.rule small{font-size:11px;color:var(--fg3);line-height:15px;display:block}
-.rule.hit{background:rgba(139,124,240,.22);box-shadow:inset 0 0 0 1px rgba(139,124,240,.65)}
 .slots{display:flex;gap:5px;margin-bottom:10px}.slots i{flex:1;height:5px;border-radius:3px;background:var(--fill);transition:.3s}.slots i.on{background:var(--accent)}
 #log{list-style:none;font-size:11.5px;line-height:15px;color:var(--fg3)}
 #log li{padding:6px 0;border-top:1px solid var(--line);animation:fade .3s}#log li:first-child{color:var(--fg1)}
@@ -92,10 +85,9 @@ form{height:58px;padding:8px 16px 16px}
 .ctl button:hover:enabled{background:rgba(255,255,255,.17)}
 .ctl button.main{background:#ededf0;color:#202024;font-weight:550}
 .ctl button.ok:enabled{background:var(--accent);color:#0f0d20;font-weight:600}
-.hint{font-size:11.5px;color:var(--fg4);text-align:center}
 @media(max-width:1039px){.side{display:none}}
 @media(max-width:899px){.tag{left:50%;bottom:8px;transform:translateX(-50%);white-space:nowrap}#cap{bottom:42px;max-width:92%}}
-@media(max-width:620px){.menubar .m{display:none}.ctl button{padding:7px 10px}}
+@media(max-width:620px){.ctl button{padding:7px 10px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.12s!important}}
 </style>
 </head>
@@ -116,22 +108,10 @@ form{height:58px;padding:8px 16px 16px}
     <path fill="#0b0f1d" d="M0 370Q200 335 420 390T820 400Q1020 350 1200 372V420H0Z"/>
   </svg>
   <div class="mist" style="bottom:27%"></div><div class="mist" style="bottom:12%;animation-duration:37s;animation-direction:alternate-reverse"></div>
-  <div class="menubar"><b>Finder</b><span class="m">File</span><span class="m">Edit</span><span class="m">View</span><span class="m">Window</span>
-    <span class="r"><svg width="18" height="15" viewBox="0 0 20 17" fill="#fff" aria-label="Boop menu"><rect x="4" width="4" height="8" rx="2"/><rect x="12" width="4" height="8" rx="2"/><rect x="1" y="5" width="18" height="12" rx="6"/></svg><span class="batt"><i></i></span><span id="clock"></span></span></div>
-  <div class="notch"></div>
 
-  <aside class="side" id="rules">
-    <h2>What your words do <span>FollowUpRule</span></h2>
-    <div class="rule" data-r="queue"><b>Queue</b><small>“Also find coffee.” Runs after the current work, three at most.</small></div>
-    <div class="rule" data-r="replace"><b>Replace</b><small>“No, I meant Sunday.” “Actually…” “…instead.”</small></div>
-    <div class="rule" data-r="stop"><b>Stop</b><small>“Stop”, “wait”, “never mind”. Clears the queue too.</small></div>
-    <div class="rule" data-r="ignore"><b>Keep working</b><small>“Yeah”, “go on”, or a bare “yes”.</small></div>
-    <div class="rule" data-r="interrupt"><b>Interrupt the answer</b><small>Talk while it speaks. The unheard part is kept for “go on”.</small></div>
-    <div class="rule" data-r="confirm"><b>Confirm first</b><small>The queue waits. An earlier “yes” never answers a later question.</small></div>
-  </aside>
   <aside class="side" id="trail">
     <h2>Queue <span id="count">0 of 3</span></h2><div class="slots"><i></i><i></i><i></i></div>
-    <h2>Turn by turn</h2><ul id="log" aria-live="polite"></ul>
+    <h2>History</h2><ul id="log" aria-live="polite"></ul>
   </aside>
 
   <div id="anchor">
@@ -157,7 +137,7 @@ form{height:58px;padding:8px 16px 16px}
       <form id="form"><div class="field"><input id="input" maxlength="120" autocomplete="off" aria-label="Type what you would say" placeholder="Type what you would say"><button aria-label="Send">↑</button></div></form>
     </section>
   </div>
-  <div class="tag">Scripted demo · no microphone, no model</div>
+  <div class="tag">Scripted demo</div>
   <div id="cap" aria-hidden="true"></div>
 </main>
 
@@ -173,7 +153,7 @@ form{height:58px;padding:8px 16px 16px}
     <button id="bYes" class="ok">Approve: “yes”</button>
     <button id="bNo">Decline: “no”</button>
   </div>
-  <div class="hint">Press any control to take over from the tour. “Add a request” while it works fills the queue.</div>
+
 </footer>
 
 <script>
@@ -253,10 +233,9 @@ const extras=["Also write a packing checklist","Also block time on my calendar",
 let S,tour=true,paused=false,step=0,stepT=0,extra=0,clock=0;
 function reset(){
   S={open:false,msgs:[],queue:[],turn:null,hearing:null,confirm:false,confirmT:0,resume:"",interrupted:false,notice:"",ack:null,capT:0,qid:0,chats:false,grew:false};
-  $("log").innerHTML="";$("cap").classList.remove("on");hit("");
+  $("log").innerHTML="";$("cap").classList.remove("on");
 }
-function hit(r){document.querySelectorAll(".rule").forEach(e=>e.classList.toggle("hit",e.dataset.r===r))}
-function log(t,r){const l=$("log");l.insertAdjacentHTML("afterbegin",`<li>${esc(t)}</li>`);while(l.children.length>6)l.lastChild.remove();if(r)hit(r)}
+function log(t,r){const l=$("log");l.insertAdjacentHTML("afterbegin",`<li>${esc(t)}</li>`);while(l.children.length>6)l.lastChild.remove()}
 function caption(who,text,ms=2400){$("cap").innerHTML=`<b>${who}</b>${esc(text)}`;$("cap").classList.add("on");S.capT=ms}
 
 function startTurn(text){
@@ -354,7 +333,7 @@ const script=[
   [idle,1800,()=>say("Send Sam the plan")],
   [working,900,()=>say("Also set an alarm for seven thirty")],
   [()=>S.confirm&&!S.turn&&!S.hearing,2800,()=>say("Yes, send it")],
-  [idle,3600,()=>{S.open=false;log("The conversation closes. The tour starts again.");hit("")}],
+  [idle,3600,()=>{S.open=false;log("The conversation closes. The tour starts again.")}],
   [()=>true,2000,()=>{reset();step=-1}]
 ];
 
@@ -508,8 +487,6 @@ $("strip").onclick=e=>{const b=e.target.closest("button");if(!b)return;takeOver(
 $("input").onfocus=()=>{takeOver();render()};
 $("form").onsubmit=e=>{e.preventDefault();takeOver();say($("input").value);$("input").value="";render()};
 addEventListener("keydown",e=>{if(e.key==="Escape"){takeOver();doStop();render()}});
-const tick=()=>{$("clock").textContent=new Date().toLocaleString("en-US",{weekday:"short",hour:"numeric",minute:"2-digit"})};
-tick();setInterval(tick,20000);
 
 reset();S.open=true;
 let prev=performance.now();
